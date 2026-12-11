@@ -72,18 +72,16 @@
             <div class="flex items-center justify-center sm:justify-start gap-2 text-[11px] sm:text-xs min-w-0">
                 <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0"></span>
                 <span class="font-medium text-slate-200 truncate">University of Health Sciences, Lahore</span>
-                <span class="text-slate-500 hidden sm:inline">&bull;</span>
-                <span class="text-slate-400 hidden sm:inline truncate">Directorate of Information Technology</span>
             </div>
             <div class="flex items-center justify-center gap-3 sm:gap-4 text-[11px] sm:text-xs text-slate-400 flex-shrink-0">
                 <span class="flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-                    <span>Hotline: Ext <strong class="text-white font-semibold">304, 305</strong></span>
+                    <span>Hotline: Ext <strong class="text-white font-semibold">328, 329</strong></span>
                 </span>
                 <span>&bull;</span>
                 <span class="flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                    <a href="mailto:it.support@uhs.edu.pk" class="text-slate-300 hover:text-white transition">it.support@uhs.edu.pk</a>
+                    <a href="mailto:it.support@uhs.edu.pk" class="text-slate-300 hover:text-white transition">itsupport@uhs.edu.pk</a>
                 </span>
             </div>
         </div>
@@ -95,10 +93,10 @@
             <div class="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-3">
                 <!-- LOGO & BRAND -->
                 <a href="{{ url('/') }}" class="flex items-center gap-2 sm:gap-3 group flex-shrink min-w-0">
-                    <img src="{{ asset('images/uhs-logo.png') }}" 
+                    <img src="{{ asset('images/uhs-brand-logo.png') }}?v={{ filemtime(public_path('images/uhs-brand-logo.png')) }}" 
                          alt="University of Health Sciences Lahore" 
-                         class="w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 object-contain flex-shrink-0 drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                         style="max-width: 48px; max-height: 48px;">
+                         class="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 object-contain flex-shrink-0 drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
+                         style="max-width: 64px; max-height: 64px;">
                     <div class="flex flex-col justify-center min-w-0">
                         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                             <span class="font-extrabold text-sm sm:text-base md:text-lg text-slate-900 tracking-tight truncate font-display">
@@ -136,23 +134,13 @@
                         <span>Track</span>
                     </a>
 
-                    <!-- Staff Login button (Prominent in navbar on sm+, accessible via mobile menu on phones) -->
+                    <!-- Staff Login button (Prominent in navbar) -->
                     <a href="{{ url('/admin/login') }}"
-                       class="hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-uhs-800 bg-slate-100 hover:bg-slate-200/80 rounded-xl border border-slate-200/70 transition whitespace-nowrap shadow-2xs">
+                       class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-uhs-800 bg-slate-100 hover:bg-slate-200/80 rounded-xl border border-slate-200/70 transition whitespace-nowrap shadow-2xs">
                         <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                         </svg>
-                        <span class="whitespace-nowrap">Staff Login</span>
-                    </a>
-
-                    <!-- Lodge Complaint Button -->
-                    <a href="{{ url('/admin/tickets/create') }}"
-                       class="inline-flex items-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2.5 rounded-xl bg-gradient-to-r from-uhs-700 via-uhs-800 to-navy-900 hover:from-uhs-800 hover:to-navy-950 text-white font-bold text-xs sm:text-sm shadow-md shadow-uhs-900/20 hover:shadow-lg hover:shadow-uhs-900/30 hover:-translate-y-0.5 active:translate-y-0 transition-all whitespace-nowrap">
-                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
-                        </svg>
-                        <span class="hidden xs:inline whitespace-nowrap">Lodge Complaint</span>
-                        <span class="xs:hidden whitespace-nowrap">Lodge</span>
+                        <span class="whitespace-nowrap">Login</span>
                     </a>
 
                     <!-- Hamburger Button for screens below 2XL -->
@@ -188,7 +176,7 @@
                             <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                             </svg>
-                            <span>Staff Login</span>
+                            <span>Login</span>
                         </a>
                         <a href="#track"
                            onclick="document.getElementById('header-nav-menu').classList.add('hidden')"
@@ -221,7 +209,7 @@
                     </a>
                     <a href="#helpline" onclick="document.getElementById('header-nav-menu').classList.add('hidden')" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-uhs-700 transition flex items-center justify-between">
                         <span>Emergency Contacts</span>
-                        <span class="text-xs text-slate-400 font-normal">Hotline Ext 304, 305</span>
+                        <span class="text-xs text-slate-400 font-normal">Hotline Ext 328, 329</span>
                     </a>
                 </div>
 
@@ -231,7 +219,7 @@
                         <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
                         </svg>
-                        <span>Call Emergency IT Hotline (Ext 304 / 305)</span>
+                        <span>Call Emergency IT Hotline (Ext 328 / 329)</span>
                     </a>
                 </div>
             </div>
@@ -594,7 +582,7 @@
             <div class="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-white/10">
                 <div class="md:col-span-2">
                     <div class="flex items-center gap-3.5 mb-4">
-                        <img src="{{ asset('images/uhs-logo.png') }}" 
+                        <img src="{{ asset('images/uhs-brand-logo.png') }}?v={{ filemtime(public_path('images/uhs-brand-logo.png')) }}" 
                              alt="University of Health Sciences, Lahore" 
                              class="w-12 h-12 object-contain drop-shadow-sm flex-shrink-0"
                              style="max-width: 48px; max-height: 48px;">
@@ -627,15 +615,15 @@
                         </li>
                         <li class="flex items-center gap-2">
                             <span class="text-white font-semibold">Helpline:</span>
-                            <span class="text-emerald-400 font-mono">+92-42-99231304 (Ext: 304)</span>
+                            <span class="text-emerald-400 font-mono">+92-42-99231304 (Ext: 328, 329)</span>
                         </li>
                         <li class="flex items-center gap-2">
                             <span class="text-white font-semibold">Email:</span>
-                            <span class="text-uhs-300">it.support@uhs.edu.pk</span>
+                            <span class="text-uhs-300">itsupport@uhs.edu.pk</span>
                         </li>
                         <li class="flex items-center gap-2">
                             <span class="text-white font-semibold">Hours:</span>
-                            <span>Mon - Fri (8:00 AM - 4:00 PM)</span>
+                            <span>Mon - Fri (9:00 AM - 5:00 PM)</span>
                         </li>
                     </ul>
                 </div>
@@ -644,9 +632,6 @@
             <div class="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
                 <div>
                     © 2026 University of Health Sciences, Lahore. All Rights Reserved. IT Service Desk Portal.
-                </div>
-                <div class="flex items-center gap-4">
-                    <span>PHP 8.4 • Laravel 13 • Filament v5 • Livewire</span>
                 </div>
             </div>
         </div>

@@ -131,4 +131,3 @@ class ComplaintsTrendChart extends ChartWidget
         return 'line';
     }
 }
-

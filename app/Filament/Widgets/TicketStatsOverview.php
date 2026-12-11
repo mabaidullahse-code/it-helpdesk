@@ -20,13 +20,14 @@ class TicketStatsOverview extends BaseWidget
     {
         /** @var User|null $user */
         $user = auth()->user();
-        if (!$user) {
+        if (! $user) {
             return [];
         }
 
         // 1. Super Administrator
         if ($user->isSuperAdmin()) {
             $total = Ticket::count();
+            $submitted = Ticket::whereIn('status', ['submitted', 'under_review'])->count();
             $open = Ticket::open()->count();
             $overdue = Ticket::overdue()->count();
             $reopened = Ticket::where('status', 'reopened')->count();
@@ -38,9 +39,13 @@ class TicketStatsOverview extends BaseWidget
                     ->description("Across {$depts} active departments")
                     ->color('primary')
                     ->icon('heroicon-o-ticket'),
+                Stat::make('Submitted Complaints', (string) $submitted)
+                    ->description($submitted > 0 ? 'Awaiting assignment / action' : 'Queue cleared')
+                    ->color('info')
+                    ->icon('heroicon-o-inbox-arrow-down'),
                 Stat::make('Active Work in Progress', (string) $open)
                     ->description('Currently being addressed')
-                    ->color('info')
+                    ->color('warning')
                     ->icon('heroicon-o-arrow-path'),
                 Stat::make('Overdue / SLA Alerts', (string) $overdue)
                     ->description($overdue > 0 ? 'Exceeded SLA deadline' : 'All SLAs within targets')
@@ -59,6 +64,7 @@ class TicketStatsOverview extends BaseWidget
 
         // 2. IT HOD
         if ($user->isItHod()) {
+            $submitted = Ticket::whereIn('status', ['submitted', 'under_review'])->count();
             $unassigned = Ticket::unassigned()->count();
             $inProgress = Ticket::where('status', 'in_progress')->count();
             $overdue = Ticket::overdue()->count();
@@ -66,13 +72,17 @@ class TicketStatsOverview extends BaseWidget
             $awaitingConfirm = Ticket::where('status', 'awaiting_confirmation')->count();
 
             return [
+                Stat::make('Submitted Complaints', (string) $submitted)
+                    ->description('Newly lodged complaints')
+                    ->color('info')
+                    ->icon('heroicon-o-inbox-arrow-down'),
                 Stat::make('Unassigned Incoming Queue', (string) $unassigned)
                     ->description('Requires technician assignment')
                     ->color($unassigned > 0 ? 'danger' : 'success')
-                    ->icon('heroicon-o-inbox-arrow-down'),
+                    ->icon('heroicon-o-clipboard-document-list'),
                 Stat::make('Active In-Progress', (string) $inProgress)
                     ->description('Under active investigation')
-                    ->color('info')
+                    ->color('warning')
                     ->icon('heroicon-o-wrench-screwdriver'),
                 Stat::make('Overdue Complaints', (string) $overdue)
                     ->description('SLA resolution breached')
@@ -89,12 +99,18 @@ class TicketStatsOverview extends BaseWidget
             ];
         }
 
-        // 3. IT Support Technician
-        if ($user->isItTechnician()) {
-            $myAssigned = Ticket::where('assigned_technician_id', $user->id)->whereNotIn('status', ['closed', 'cancelled'])->count();
-            $myInProgress = Ticket::where('assigned_technician_id', $user->id)->where('status', 'in_progress')->count();
-            $myOverdue = Ticket::where('assigned_technician_id', $user->id)->overdue()->count();
-            $myCompleted = Ticket::where('assigned_technician_id', $user->id)->whereIn('status', ['awaiting_confirmation', 'closed'])->count();
+        // 3. IT Support Technician or Any User with Assigned Complaints
+        $assignedBaseQuery = Ticket::where(function ($q) use ($user) {
+            $q->where('assigned_technician_id', $user->id)
+                ->orWhereHas('activeAssignments', fn ($aq) => $aq->where('assigned_to_user_id', $user->id));
+        });
+
+        $assignedCount = (clone $assignedBaseQuery)->whereNotIn('status', ['closed', 'cancelled'])->count();
+        if ($user->isItTechnician() || $assignedCount > 0) {
+            $myAssigned = $assignedCount;
+            $myInProgress = (clone $assignedBaseQuery)->where('status', 'in_progress')->count();
+            $myOverdue = (clone $assignedBaseQuery)->overdue()->count();
+            $myCompleted = (clone $assignedBaseQuery)->whereIn('status', ['awaiting_confirmation', 'closed'])->count();
 
             return [
                 Stat::make('My Active Assignments', (string) $myAssigned)
@@ -119,6 +135,7 @@ class TicketStatsOverview extends BaseWidget
         // 4. Department HOD
         if ($user->isDepartmentHod()) {
             $deptTotal = Ticket::where('department_id', $user->department_id)->count();
+            $deptSubmitted = Ticket::where('department_id', $user->department_id)->whereIn('status', ['submitted', 'under_review'])->count();
             $deptOpen = Ticket::where('department_id', $user->department_id)->open()->count();
             $deptAwaiting = Ticket::where('department_id', $user->department_id)->where('status', 'awaiting_confirmation')->count();
             $deptClosed = Ticket::where('department_id', $user->department_id)->where('status', 'closed')->count();
@@ -128,13 +145,17 @@ class TicketStatsOverview extends BaseWidget
                     ->description($user->department?->name ?? 'Department')
                     ->color('primary')
                     ->icon('heroicon-o-building-office-2'),
+                Stat::make('Submitted Complaints', (string) $deptSubmitted)
+                    ->description('Awaiting IT action')
+                    ->color('info')
+                    ->icon('heroicon-o-inbox-arrow-down'),
                 Stat::make('Active In-Progress', (string) $deptOpen)
                     ->description('Being resolved by IT')
-                    ->color('info')
+                    ->color('warning')
                     ->icon('heroicon-o-clock'),
                 Stat::make('Awaiting Confirmation', (string) $deptAwaiting)
                     ->description('Employees need to confirm resolution')
-                    ->color('warning')
+                    ->color('purple')
                     ->icon('heroicon-o-hand-raised'),
                 Stat::make('Successfully Resolved', (string) $deptClosed)
                     ->description('Completed tickets')
@@ -145,6 +166,7 @@ class TicketStatsOverview extends BaseWidget
 
         // 5. General Employee / Complainant
         $myTotal = Ticket::where('complainant_id', $user->id)->count();
+        $mySubmitted = Ticket::where('complainant_id', $user->id)->whereIn('status', ['submitted', 'under_review'])->count();
         $myOpen = Ticket::where('complainant_id', $user->id)->open()->count();
         $myAwaitingConfirm = Ticket::where('complainant_id', $user->id)->where('status', 'awaiting_confirmation')->count();
         $myClosed = Ticket::where('complainant_id', $user->id)->where('status', 'closed')->count();
@@ -154,13 +176,17 @@ class TicketStatsOverview extends BaseWidget
                 ->description('All lodged complaints')
                 ->color('primary')
                 ->icon('heroicon-o-ticket'),
+            Stat::make('Submitted Complaints', (string) $mySubmitted)
+                ->description('Awaiting IT review')
+                ->color('info')
+                ->icon('heroicon-o-inbox-arrow-down'),
             Stat::make('Active Complaints', (string) $myOpen)
                 ->description('Under investigation by IT')
-                ->color('info')
+                ->color('warning')
                 ->icon('heroicon-o-arrow-path'),
             Stat::make('Awaiting My Confirmation', (string) $myAwaitingConfirm)
                 ->description($myAwaitingConfirm > 0 ? 'Please confirm or reopen' : 'None pending')
-                ->color($myAwaitingConfirm > 0 ? 'warning' : 'gray')
+                ->color($myAwaitingConfirm > 0 ? 'purple' : 'gray')
                 ->icon('heroicon-o-exclamation-circle'),
             Stat::make('Confirmed Resolved', (string) $myClosed)
                 ->description('Closed complaints')

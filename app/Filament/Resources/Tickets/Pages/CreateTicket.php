@@ -14,13 +14,11 @@ class CreateTicket extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = auth()->user();
 
-        if (!$user->isSuperAdmin()) {
-            $data['complainant_id'] = $user->id;
-            $data['department_id'] = $user->department_id;
-        }
+        $data['complainant_id'] = $data['complainant_id'] ?? $user->id;
+        $data['department_id'] = $data['department_id'] ?? $user->department_id;
 
         $complainant = User::findOrFail($data['complainant_id']);
 

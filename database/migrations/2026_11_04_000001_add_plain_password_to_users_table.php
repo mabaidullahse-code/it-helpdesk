@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            if (!Schema::hasColumn('users', 'plain_password')) {
+            if (! Schema::hasColumn('users', 'plain_password')) {
                 $table->string('plain_password')->nullable()->after('password');
             }
         });
@@ -24,4 +24,3 @@ return new class extends Migration
         });
     }
 };
-

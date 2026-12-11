@@ -5,15 +5,22 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\CustomLogin;
 use App\Filament\Pages\Auth\CustomPasswordReset;
 use App\Filament\Pages\Auth\CustomRegister;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\ComplaintsCategoryChart;
+use App\Filament\Widgets\ComplaintsTrendChart;
+use App\Filament\Widgets\DepartmentComplaintsOverviewWidget;
+use App\Filament\Widgets\NoticeableAlertsWidget;
+use App\Filament\Widgets\QuickLodgeComplaintWidget;
+use App\Filament\Widgets\RecentComplaintsWidget;
+use App\Filament\Widgets\TicketStatsOverview;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use App\Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets\AccountWidget;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -40,11 +47,11 @@ class AdminPanelProvider extends PanelProvider
                 'gray' => Color::Slate,
             ])
             ->renderHook(
-                \Filament\View\PanelsRenderHook::HEAD_END,
+                PanelsRenderHook::HEAD_END,
                 fn () => view('filament.components.custom-styles'),
             )
             ->renderHook(
-                \Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+                PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
                 fn () => view('filament.components.login-extra'),
             )
             ->databaseNotifications()
@@ -56,12 +63,14 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
-                \App\Filament\Widgets\NoticeableAlertsWidget::class,
-                \App\Filament\Widgets\TicketStatsOverview::class,
-                \App\Filament\Widgets\QuickLodgeComplaintWidget::class,
-                \App\Filament\Widgets\ComplaintsTrendChart::class,
-                \App\Filament\Widgets\ComplaintsCategoryChart::class,
-                \App\Filament\Widgets\RecentComplaintsWidget::class,
+                NoticeableAlertsWidget::class,
+                TicketStatsOverview::class,
+                QuickLodgeComplaintWidget::class,
+                ComplaintsTrendChart::class,
+                ComplaintsCategoryChart::class,
+                RecentComplaintsWidget::class,
+                DepartmentComplaintsOverviewWidget::class,
+                DepartmentComplaintsOverviewWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,

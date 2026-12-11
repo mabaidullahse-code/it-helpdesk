@@ -3,8 +3,16 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\EmailSettings;
+use App\Filament\Resources\Assets\Pages\EditAsset;
+use App\Filament\Resources\ComplaintCategories\Pages\ListComplaintCategories;
+use App\Filament\Resources\SlaPolicies\Pages\ListSlaPolicies;
+use App\Filament\Resources\Users\Pages\CreateUser;
+use App\Filament\Resources\Users\Pages\EditUser;
+use App\Filament\Resources\Users\UserResource;
+use App\Models\Asset;
 use App\Models\ComplaintCategory;
 use App\Models\Department;
+use App\Models\SlaPolicy;
 use App\Models\SystemSetting;
 use App\Models\Ticket;
 use App\Models\User;
@@ -14,6 +22,7 @@ use App\Services\EmailSettingsService;
 use App\Services\TicketWorkflowService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AuthorizationAndSecurityTest extends TestCase
@@ -21,12 +30,19 @@ class AuthorizationAndSecurityTest extends TestCase
     use RefreshDatabase;
 
     protected Department $itDept;
+
     protected Department $hrDept;
+
     protected Department $finDept;
+
     protected User $superAdmin;
+
     protected User $hrHod;
+
     protected User $finHod;
+
     protected User $hrEmployee;
+
     protected User $finEmployee;
 
     protected function setUp(): void
@@ -83,7 +99,7 @@ class AuthorizationAndSecurityTest extends TestCase
 
     public function test_user_policy_restricts_departmental_hod_to_own_department(): void
     {
-        $policy = new UserPolicy();
+        $policy = new UserPolicy;
 
         // HR HOD can view employees in their own department
         $this->assertTrue($policy->view($this->hrHod, $this->hrEmployee));
@@ -111,7 +127,7 @@ class AuthorizationAndSecurityTest extends TestCase
             'priority' => 'low',
         ], $this->hrEmployee);
 
-        $ticketPolicy = new TicketPolicy();
+        $ticketPolicy = new TicketPolicy;
 
         // The complainant can view their own complaint
         $this->assertTrue($ticketPolicy->view($this->hrEmployee, $ticket));
@@ -188,7 +204,7 @@ class AuthorizationAndSecurityTest extends TestCase
 
     public function test_super_admin_can_access_asset_edit_page(): void
     {
-        $asset = \App\Models\Asset::create([
+        $asset = Asset::create([
             'asset_tag' => 'AST-TEST-001',
             'asset_type' => 'Computer',
             'name' => 'Dell Optiplex 7090',
@@ -197,8 +213,8 @@ class AuthorizationAndSecurityTest extends TestCase
             'status' => 'in_service',
         ]);
 
-        \Livewire\Livewire::actingAs($this->superAdmin)
-            ->test(\App\Filament\Resources\Assets\Pages\EditAsset::class, [
+        Livewire::actingAs($this->superAdmin)
+            ->test(EditAsset::class, [
                 'record' => $asset->id,
             ])
             ->assertSuccessful();
@@ -222,13 +238,13 @@ class AuthorizationAndSecurityTest extends TestCase
         ]);
 
         // IT HOD can view list, but MUST NOT see the Edit action
-        \Livewire\Livewire::actingAs($itHod)
-            ->test(\App\Filament\Resources\ComplaintCategories\Pages\ListComplaintCategories::class)
+        Livewire::actingAs($itHod)
+            ->test(ListComplaintCategories::class)
             ->assertTableActionHidden('edit', $category);
 
         // Super Admin MUST see the Edit action
-        \Livewire\Livewire::actingAs($this->superAdmin)
-            ->test(\App\Filament\Resources\ComplaintCategories\Pages\ListComplaintCategories::class)
+        Livewire::actingAs($this->superAdmin)
+            ->test(ListComplaintCategories::class)
             ->assertTableActionVisible('edit', $category);
     }
 
@@ -243,7 +259,7 @@ class AuthorizationAndSecurityTest extends TestCase
         ]);
         $this->itDept->update(['hod_user_id' => $itHod->id]);
 
-        $policy = \App\Models\SlaPolicy::create([
+        $policy = SlaPolicy::create([
             'name' => 'Critical Priority SLA',
             'priority' => 'critical',
             'response_time_hours' => 1,
@@ -252,13 +268,13 @@ class AuthorizationAndSecurityTest extends TestCase
         ]);
 
         // IT HOD can view list, but MUST NOT see the Edit action
-        \Livewire\Livewire::actingAs($itHod)
-            ->test(\App\Filament\Resources\SlaPolicies\Pages\ListSlaPolicies::class)
+        Livewire::actingAs($itHod)
+            ->test(ListSlaPolicies::class)
             ->assertTableActionHidden('edit', $policy);
 
         // Super Admin MUST see the Edit action
-        \Livewire\Livewire::actingAs($this->superAdmin)
-            ->test(\App\Filament\Resources\SlaPolicies\Pages\ListSlaPolicies::class)
+        Livewire::actingAs($this->superAdmin)
+            ->test(ListSlaPolicies::class)
             ->assertTableActionVisible('edit', $policy);
     }
 
@@ -274,7 +290,7 @@ class AuthorizationAndSecurityTest extends TestCase
         ]);
 
         $this->actingAs($this->hrHod);
-        $visibleUsers = \App\Filament\Resources\Users\UserResource::getEloquentQuery()->get();
+        $visibleUsers = UserResource::getEloquentQuery()->get();
 
         // HR HOD must see themselves
         $this->assertTrue($visibleUsers->contains('id', $this->hrHod->id));
@@ -294,22 +310,22 @@ class AuthorizationAndSecurityTest extends TestCase
     public function test_user_creation_can_only_be_performed_by_admin_and_hod(): void
     {
         $this->actingAs($this->superAdmin);
-        $this->assertTrue(\App\Filament\Resources\Users\UserResource::canCreate());
+        $this->assertTrue(UserResource::canCreate());
 
         $this->actingAs($this->hrHod);
-        $this->assertTrue(\App\Filament\Resources\Users\UserResource::canCreate());
+        $this->assertTrue(UserResource::canCreate());
 
         $this->actingAs($this->hrEmployee);
-        $this->assertFalse(\App\Filament\Resources\Users\UserResource::canCreate());
+        $this->assertFalse(UserResource::canCreate());
 
         $this->actingAs($this->finEmployee);
-        $this->assertFalse(\App\Filament\Resources\Users\UserResource::canCreate());
+        $this->assertFalse(UserResource::canCreate());
     }
 
     public function test_department_hod_cannot_create_or_escalate_roles_beyond_staff(): void
     {
-        \Livewire\Livewire::actingAs($this->hrHod)
-            ->test(\App\Filament\Resources\Users\Pages\CreateUser::class)
+        Livewire::actingAs($this->hrHod)
+            ->test(CreateUser::class)
             ->fillForm([
                 'name' => 'New HR Staff Member',
                 'username' => 'new_hr_staff',
@@ -328,8 +344,8 @@ class AuthorizationAndSecurityTest extends TestCase
 
     public function test_department_hod_cannot_change_own_role(): void
     {
-        \Livewire\Livewire::actingAs($this->hrHod)
-            ->test(\App\Filament\Resources\Users\Pages\EditUser::class, ['record' => $this->hrHod->getRouteKey()])
+        Livewire::actingAs($this->hrHod)
+            ->test(EditUser::class, ['record' => $this->hrHod->getRouteKey()])
             ->fillForm([
                 'name' => 'HR HOD Updated Name',
                 'role' => 'employee',
@@ -344,8 +360,8 @@ class AuthorizationAndSecurityTest extends TestCase
 
     public function test_department_hod_cannot_create_hod_or_super_admin(): void
     {
-        \Livewire\Livewire::actingAs($this->hrHod)
-            ->test(\App\Filament\Resources\Users\Pages\CreateUser::class)
+        Livewire::actingAs($this->hrHod)
+            ->test(CreateUser::class)
             ->fillForm([
                 'name' => 'Attempted HR Co-HOD',
                 'username' => 'attempted_hr_hod',
@@ -361,8 +377,8 @@ class AuthorizationAndSecurityTest extends TestCase
 
     public function test_department_hod_cannot_escalate_to_super_admin(): void
     {
-        \Livewire\Livewire::actingAs($this->hrHod)
-            ->test(\App\Filament\Resources\Users\Pages\CreateUser::class)
+        Livewire::actingAs($this->hrHod)
+            ->test(CreateUser::class)
             ->fillForm([
                 'name' => 'Attempted Super Admin',
                 'username' => 'fake_superadmin',
@@ -381,8 +397,8 @@ class AuthorizationAndSecurityTest extends TestCase
     public function test_department_hod_cannot_deactivate_own_or_staff_account(): void
     {
         // 1. Cannot deactivate own account
-        \Livewire\Livewire::actingAs($this->hrHod)
-            ->test(\App\Filament\Resources\Users\Pages\EditUser::class, ['record' => $this->hrHod->getRouteKey()])
+        Livewire::actingAs($this->hrHod)
+            ->test(EditUser::class, ['record' => $this->hrHod->getRouteKey()])
             ->fillForm([
                 'is_active' => false,
             ])
@@ -392,8 +408,8 @@ class AuthorizationAndSecurityTest extends TestCase
         $this->assertTrue($this->hrHod->fresh()->is_active);
 
         // 2. Cannot deactivate staff account
-        \Livewire\Livewire::actingAs($this->hrHod)
-            ->test(\App\Filament\Resources\Users\Pages\EditUser::class, ['record' => $this->hrEmployee->getRouteKey()])
+        Livewire::actingAs($this->hrHod)
+            ->test(EditUser::class, ['record' => $this->hrEmployee->getRouteKey()])
             ->fillForm([
                 'is_active' => false,
             ])
@@ -403,6 +419,3 @@ class AuthorizationAndSecurityTest extends TestCase
         $this->assertTrue($this->hrEmployee->fresh()->is_active);
     }
 }
-
-
-

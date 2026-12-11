@@ -162,15 +162,15 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th style="width: 10%;">Tracking ID</th>
-                <th style="width: 14%;">Title & Complainant</th>
-                <th style="width: 11%;">Department</th>
-                <th style="width: 10%;">Category</th>
+                <th style="width: 10%;">Tracking ID &amp; Complaint Time</th>
+                <th style="width: 13%;">Title &amp; Complainant</th>
+                <th style="width: 10%;">Department</th>
+                <th style="width: 9%;">Category</th>
                 <th style="width: 6%;">Priority</th>
                 <th style="width: 8%;">Status</th>
-                <th style="width: 11%;">Technician Assigned (PKT)</th>
+                <th style="width: 12%;">Assigned Users (PKT)</th>
                 <th style="width: 9%;">Processed / Started (PKT)</th>
-                <th style="width: 9%;">Completed / Resolved (PKT)</th>
+                <th style="width: 11%;">Completed &amp; Duration of Solving</th>
                 <th style="width: 12%;">Final Result / Resolution</th>
             </tr>
         </thead>
@@ -215,12 +215,17 @@
                         @endphp
                         <span class="badge {{ $statusClass }}">{{ ucwords(str_replace('_', ' ', $ticket->status)) }}</span>
                     </td>
+                    @php
+                        $reportService = app(\App\Services\ReportExportService::class);
+                        $assignedLabel = $reportService->getAssignedUsersLabel($ticket);
+                        $solvingDuration = $reportService->getSolvingDuration($ticket);
+                    @endphp
                     <td>
-                        <div style="font-weight: 600; color: #0f172a;">{{ $ticket->assignedTechnician?->name ?? 'Unassigned' }}</div>
+                        <div style="font-weight: 600; color: #0f172a;">{{ $assignedLabel }}</div>
                         @if($ticket->assigned_at)
                             <div class="sub-date" style="margin-top: 2px;">{{ $ticket->assigned_at->timezone('Asia/Karachi')->format('d/m/Y') }}</div>
                             <div class="sub-time">{{ $ticket->assigned_at->timezone('Asia/Karachi')->format('h:i A') }} PKT</div>
-                        @elseif($ticket->assignedTechnician)
+                        @elseif($assignedLabel !== 'Unassigned')
                             <div class="sub-muted">Assigned (No timestamp)</div>
                         @else
                             <div class="sub-muted">Not Assigned</div>
@@ -241,6 +246,7 @@
                         @else
                             <div class="sub-muted">In Progress</div>
                         @endif
+                        <div class="sub-date" style="margin-top: 3px; color: #065f46;">Duration: {{ $solvingDuration }}</div>
                     </td>
                     <td>
                         @if($ticket->resolution_summary)

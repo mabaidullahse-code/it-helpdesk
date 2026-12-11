@@ -16,9 +16,13 @@ class ReportExportTest extends TestCase
     use RefreshDatabase;
 
     protected Department $dept;
+
     protected User $admin;
+
     protected User $employee;
+
     protected ComplaintCategory $category;
+
     protected Ticket $ticket;
 
     protected function setUp(): void

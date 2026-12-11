@@ -49,7 +49,7 @@ class LandingController extends Controller
             }])
             ->first();
 
-        if (!$ticket) {
+        if (! $ticket) {
             return response()->json([
                 'found' => false,
                 'message' => "No complaint found matching Tracking ID '{$trackingId}'. Please check the format (e.g. ITHN-2026-000001).",
@@ -84,7 +84,7 @@ class LandingController extends Controller
                 'completed_at' => $ticket->completed_at?->format('d M Y, h:i A') ?? 'In progress',
                 'resolution_summary' => $ticket->resolution_summary,
                 'sla_resolution_deadline' => $ticket->sla_resolution_deadline?->format('d M Y, h:i A') ?? 'N/A',
-                'portal_url' => url('/admin/tickets/' . $ticket->id),
+                'portal_url' => url('/admin/tickets/'.$ticket->id),
                 'timeline' => $timeline,
             ],
         ]);

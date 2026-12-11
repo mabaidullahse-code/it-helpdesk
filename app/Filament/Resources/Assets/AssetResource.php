@@ -5,6 +5,8 @@ namespace App\Filament\Resources\Assets;
 use App\Filament\Resources\Assets\Pages\CreateAsset;
 use App\Filament\Resources\Assets\Pages\EditAsset;
 use App\Filament\Resources\Assets\Pages\ListAssets;
+use App\Filament\Resources\Assets\Widgets\AssetStatsOverview;
+use App\Filament\Resources\Assets\Widgets\DepartmentAssetOverviewWidget;
 use App\Models\Asset;
 use App\Models\Department;
 use App\Models\User;
@@ -41,35 +43,39 @@ class AssetResource extends Resource
 
     public static function canViewAny(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItStaff() || $user->isDepartmentHod());
     }
 
     public static function canCreate(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItHod());
     }
 
     public static function canEdit(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItHod());
     }
 
     public static function canDelete(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
 
         if ($user && ($user->isSuperAdmin() || $user->isItStaff())) {
@@ -88,104 +94,100 @@ class AssetResource extends Resource
         return $schema
             ->columns(['default' => 1, 'lg' => 3])
             ->components([
-                // Left Column (Span 2): Hardware & Technical Specifications
+                // Left Column (Span 2): Hardware Identification & Technical Specifications
                 Group::make([
-                    Section::make('Asset Hardware & Specifications')
-                        ->description('Inventory tag, device classification, and manufacturer hardware details.')
+                    Section::make('Asset Identification & Hardware')
+                        ->description('Core inventory tag, item classification, make, model and release year.')
                         ->icon(Heroicon::OutlinedComputerDesktop)
                         ->schema([
                             Grid::make(['default' => 1, 'sm' => 2, 'md' => 3])->schema([
+                                Select::make('department_id')
+                                    ->label('Department')
+                                    ->options(Department::where('is_active', true)->pluck('name', 'id'))
+                                    ->searchable()
+                                    ->preload()
+                                    ->placeholder('Select Department'),
+                                TextInput::make('item')
+                                    ->label('Item')
+                                    ->placeholder('e.g. Desktop Computer, Laptop, Printer')
+                                    ->maxLength(255),
                                 TextInput::make('asset_tag')
-                                    ->label('Asset Tag / Inventory ID')
+                                    ->label('TAG')
                                     ->required()
                                     ->unique(ignoreRecord: true)
-                                    ->placeholder('AST-2026-001'),
-                                Select::make('asset_type')
-                                    ->label('Asset Type')
-                                    ->options([
-                                        'Computer' => 'Desktop Computer',
-                                        'Laptop' => 'Laptop / Notebook',
-                                        'Printer' => 'Network Printer / Scanner',
-                                        'Network Switch' => 'Network Switch',
-                                        'Router' => 'Router / Gateway',
-                                        'Access Point' => 'Wireless Access Point',
-                                        'Server' => 'Server Machine',
-                                        'UPS' => 'UPS / Backup Power',
-                                        'Peripheral' => 'Peripheral / Monitor',
-                                    ])
-                                    ->required(),
-                                TextInput::make('name')
-                                    ->label('Device Name / Label')
-                                    ->placeholder('e.g. HR Operations Desktop')
+                                    ->placeholder('e.g. AST-2026-001'),
+                                TextInput::make('make')
+                                    ->label('Make')
+                                    ->placeholder('e.g. Dell, HP, Lenovo')
                                     ->maxLength(255),
-                                TextInput::make('manufacturer')
-                                    ->label('Manufacturer')
-                                    ->placeholder('e.g. Dell, HP, Cisco, Lenovo'),
                                 TextInput::make('model')
                                     ->label('Model')
-                                    ->placeholder('e.g. OptiPlex 7090 MT'),
-                                TextInput::make('serial_number')
-                                    ->label('Serial Number')
-                                    ->placeholder('e.g. DL7090-99214'),
+                                    ->placeholder('e.g. OptiPlex 7090, EliteBook 840')
+                                    ->maxLength(255),
+                                TextInput::make('release_year')
+                                    ->label('Release Year')
+                                    ->placeholder('e.g. 2021')
+                                    ->maxLength(50),
                             ]),
                         ]),
 
-                    Section::make('Network & Technical Configuration')
-                        ->description('Network addressing and hardware technical specifications.')
-                        ->icon(Heroicon::OutlinedSignal)
+                    Section::make('Hardware Specifications')
+                        ->description('Processor, generation, RAM, and ROM storage specifications.')
+                        ->icon(Heroicon::OutlinedCpuChip)
                         ->schema([
-                            Grid::make(['default' => 1, 'sm' => 2])->schema([
-                                TextInput::make('ip_address')
-                                    ->label('Static IP Address (Optional)')
-                                    ->placeholder('e.g. 192.168.10.45'),
-                                TextInput::make('mac_address')
-                                    ->label('MAC Address (Optional)')
-                                    ->placeholder('e.g. 00:1A:2B:3C:4D:5E'),
+                            Grid::make(['default' => 1, 'sm' => 3])->schema([
+                                TextInput::make('processor')
+                                    ->label('Processor and Generation')
+                                    ->placeholder('e.g. Intel Core i7 11th Gen / AMD Ryzen 5')
+                                    ->maxLength(255),
+                                TextInput::make('ram')
+                                    ->label('RAM')
+                                    ->placeholder('e.g. 16 GB DDR4')
+                                    ->maxLength(255),
+                                TextInput::make('rom')
+                                    ->label('ROM')
+                                    ->placeholder('e.g. 512 GB NVMe SSD')
+                                    ->maxLength(255),
                             ]),
-                            Textarea::make('notes')
-                                ->label('Technical Specifications & Configuration Notes')
-                                ->placeholder('e.g. 16GB RAM, 512GB NVMe SSD, Core i7-11700, Windows 11 Pro...')
+                        ]),
+
+                    Section::make('Remarks & Description')
+                        ->description('Detailed specifications, descriptions, and remarks.')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->schema([
+                            Textarea::make('remarks')
+                                ->label('Remarks')
+                                ->placeholder('e.g. In good working condition, monitor stand repaired.')
+                                ->rows(2),
+                            Textarea::make('description')
+                                ->label('Description')
+                                ->placeholder('e.g. Core workstation for exam processing lab.')
                                 ->rows(3),
                         ]),
                 ])->columnSpan(['default' => 1, 'lg' => 2]),
 
-                // Right Column (Span 1): Operational Custody, Status & Procurement Lifecycle
+                // Right Column (Span 1): Custodian & Maintenance History
                 Group::make([
-                    Section::make('Operational Status & Custody')
-                        ->description('Device operational state and departmental custody.')
-                        ->icon(Heroicon::OutlinedBuildingOffice2)
+                    Section::make('Custody & User Assignment')
+                        ->description('User custodian details with official designation.')
+                        ->icon(Heroicon::OutlinedUser)
                         ->schema([
-                            Select::make('status')
-                                ->label('Operational Status')
-                                ->options([
-                                    'in_service' => 'In Service',
-                                    'under_maintenance' => 'Under Maintenance',
-                                    'spare' => 'Spare / Available in Stock',
-                                    'decommissioned' => 'Decommissioned / Written Off',
-                                ])
-                                ->default('in_service')
-                                ->required(),
-                            Select::make('department_id')
-                                ->label('Assigned Department')
-                                ->options(Department::where('is_active', true)->pluck('name', 'id'))
-                                ->searchable(),
-                            Select::make('assigned_user_id')
-                                ->label('Assigned Custodian / User')
-                                ->options(User::where('is_active', true)->pluck('name', 'id'))
-                                ->searchable(),
-                            TextInput::make('location')
-                                ->label('Office / Room Location')
-                                ->placeholder('e.g. Admin Block, Ground Floor, Room 104'),
+                            TextInput::make('user_with_designation')
+                                ->label('User with Designation')
+                                ->placeholder('e.g. Dr. Muhammad Tariq - Assistant Professor')
+                                ->maxLength(255),
                         ]),
 
-                    Section::make('Procurement & Lifecycle')
-                        ->description('Procurement date and active warranty.')
-                        ->icon(Heroicon::OutlinedShieldCheck)
+                    Section::make('Repair & Maintenance')
+                        ->description('Repair history and last maintenance date.')
+                        ->icon(Heroicon::OutlinedWrenchScrewdriver)
                         ->schema([
-                            DatePicker::make('purchase_date')
-                                ->label('Procurement Date'),
-                            DatePicker::make('warranty_expiry')
-                                ->label('Warranty Expiry Date'),
+                            DatePicker::make('repair_date')
+                                ->label('Repair Date'),
+                            Textarea::make('repair_history')
+                                ->label('Repair History')
+                                ->placeholder('e.g. Motherboard replaced on Oct 2024; SMPS replaced on Dec 2025.')
+                                ->rows(4),
                         ]),
                 ])->columnSpan(['default' => 1, 'lg' => 1]),
             ]);
@@ -195,67 +197,86 @@ class AssetResource extends Resource
     {
         return $table
             ->columns([
+                TextColumn::make('department.name')
+                    ->label('Department')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('Unassigned'),
+                TextColumn::make('item')
+                    ->label('Item')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—'),
                 TextColumn::make('asset_tag')
-                    ->label('Asset Tag')
+                    ->label('TAG')
                     ->badge()
                     ->color('primary')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('name')
-                    ->label('Device Name')
+                TextColumn::make('make')
+                    ->label('Make')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
-                TextColumn::make('asset_type')
-                    ->label('Type')
-                    ->badge()
-                    ->color('gray')
-                    ->sortable(),
-                TextColumn::make('department.name')
-                    ->label('Department')
+                    ->placeholder('—'),
+                TextColumn::make('model')
+                    ->label('Model')
                     ->searchable()
-                    ->sortable(),
-                TextColumn::make('assignedUser.name')
-                    ->label('Assigned User')
-                    ->placeholder('Unassigned')
-                    ->searchable(),
-                TextColumn::make('serial_number')
-                    ->label('Serial No.')
-                    ->searchable(),
-                TextColumn::make('status')
-                    ->label('Status')
-                    ->badge()
-                    ->color(fn ($state) => match ($state) {
-                        'in_service' => 'success',
-                        'under_maintenance' => 'warning',
-                        'spare' => 'info',
-                        'decommissioned' => 'danger',
-                        default => 'secondary',
-                    })
-                    ->sortable(),
-                TextColumn::make('tickets_count')
-                    ->counts('tickets')
-                    ->label('Complaints')
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('—'),
+                TextColumn::make('processor')
+                    ->label('Processor and Generation')
+                    ->searchable()
+                    ->placeholder('—')
+                    ->toggleable(),
+                TextColumn::make('ram')
+                    ->label('RAM')
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('rom')
+                    ->label('ROM')
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('release_year')
+                    ->label('Release Year')
+                    ->sortable()
+                    ->placeholder('—')
+                    ->toggleable(),
+                TextColumn::make('user_with_designation')
+                    ->label('User with Designation')
+                    ->searchable()
+                    ->placeholder('Unassigned'),
+                TextColumn::make('repair_history')
+                    ->label('Repair History')
+                    ->limit(25)
+                    ->tooltip(fn ($state): ?string => $state ? (string) $state : null)
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('repair_date')
+                    ->label('Repair Date')
+                    ->date('d M Y')
+                    ->sortable()
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('remarks')
+                    ->label('Remarks')
+                    ->limit(25)
+                    ->tooltip(fn ($state): ?string => $state ? (string) $state : null)
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('description')
+                    ->label('Description')
+                    ->limit(25)
+                    ->tooltip(fn ($state): ?string => $state ? (string) $state : null)
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('asset_type')
-                    ->options([
-                        'Computer' => 'Desktop Computer',
-                        'Laptop' => 'Laptop',
-                        'Printer' => 'Printer',
-                        'Network Switch' => 'Network Switch',
-                        'Server' => 'Server',
-                    ]),
-                SelectFilter::make('status')
-                    ->options([
-                        'in_service' => 'In Service',
-                        'under_maintenance' => 'Under Maintenance',
-                        'spare' => 'Spare',
-                        'decommissioned' => 'Decommissioned',
-                    ]),
                 SelectFilter::make('department')
                     ->relationship('department', 'name'),
+                SelectFilter::make('make')
+                    ->options(fn () => Asset::query()->whereNotNull('make')->distinct()->pluck('make', 'make')->toArray()),
+                SelectFilter::make('item')
+                    ->options(fn () => Asset::query()->whereNotNull('item')->distinct()->pluck('item', 'item')->toArray()),
             ])
             ->recordActions([
                 EditAction::make()
@@ -267,6 +288,14 @@ class AssetResource extends Resource
                         ->visible(fn (): bool => static::canDeleteAny()),
                 ]),
             ]);
+    }
+
+    public static function getWidgets(): array
+    {
+        return [
+            AssetStatsOverview::class,
+            DepartmentAssetOverviewWidget::class,
+        ];
     }
 
     public static function getPages(): array

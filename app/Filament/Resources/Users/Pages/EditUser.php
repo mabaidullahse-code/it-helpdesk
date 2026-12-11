@@ -3,8 +3,12 @@
 namespace App\Filament\Resources\Users\Pages;
 
 use App\Filament\Resources\Users\UserResource;
+use App\Models\User;
+use App\Services\PermissionRegistry;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 
 class EditUser extends EditRecord
 {
@@ -20,26 +24,41 @@ class EditUser extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
 
-        // Synchronize plain_password with password
-        if (!empty($data['password'])) {
-            $data['plain_password'] = $data['password'];
-        } elseif (!empty($data['plain_password']) && $data['plain_password'] !== $this->getRecord()->plain_password) {
-            $data['password'] = \Illuminate\Support\Facades\Hash::make($data['plain_password']);
+        // Synchronize plain_password with password (guaranteeing raw plaintext, never a hash)
+        $newRawPassword = null;
+        if (! empty($data['password']) && ! preg_match('/^\$2[abxy]\$|^(\$argon2)/', (string) $data['password'])) {
+            $newRawPassword = (string) $data['password'];
+        } elseif (
+            ! empty($data['plain_password'])
+            && $data['plain_password'] !== $this->getRecord()->plain_password
+            && ! preg_match('/^\$2[abxy]\$|^(\$argon2)/', (string) $data['plain_password'])
+        ) {
+            $newRawPassword = (string) $data['plain_password'];
         }
 
-        if ($user && !$user->isSuperAdmin()) {
+        if ($newRawPassword !== null) {
+            $data['plain_password'] = $newRawPassword;
+            $data['password'] = $newRawPassword;
+        } else {
+            unset($data['password']);
+            if (empty($data['plain_password']) || preg_match('/^\$2[abxy]\$|^(\$argon2)/', (string) ($data['plain_password'] ?? ''))) {
+                unset($data['plain_password']);
+            }
+        }
+
+        if ($user && ! $user->isSuperAdmin()) {
             $data['department_id'] = $user->department_id;
 
             // HOD can never change their own role or any HOD's role
-            if ($this->getRecord()->id === $user->id || $this->getRecord()->role === 'department_hod') {
+            if ($this->getRecord()->id === $user->id || in_array($this->getRecord()->role, ['department_hod', 'Department HOD'], true)) {
                 $data['role'] = $this->getRecord()->role;
             }
 
             // Prevent escalating to super_admin or department_hod for regular staff
-            if (in_array($data['role'] ?? '', ['super_admin', 'department_hod'], true) && $this->getRecord()->role !== 'department_hod') {
+            if (in_array($data['role'] ?? '', ['super_admin', 'Super Administrator', 'department_hod', 'Department HOD'], true) && ! in_array($this->getRecord()->role, ['department_hod', 'Department HOD'], true)) {
                 $data['role'] = $this->getRecord()->role;
             }
 
@@ -53,5 +72,17 @@ class EditUser extends EditRecord
         }
 
         return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        $roleName = $this->record->role;
+        if (! empty($roleName)) {
+            $canonical = PermissionRegistry::normalizeRoleName($roleName);
+            $role = Role::where('name', $canonical)->orWhere('name', $roleName)->first();
+            if ($role) {
+                $this->record->syncRoles([$role]);
+            }
+        }
     }
 }

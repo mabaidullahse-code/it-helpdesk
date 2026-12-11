@@ -2,14 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\ComplaintCategory;
 use App\Models\Ticket;
 use App\Models\TicketAssignment;
+use App\Models\TicketAttachment;
 use App\Models\TicketComment;
 use App\Models\TicketFeedback;
 use App\Models\TicketStatusHistory;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
+use Illuminate\Support\Facades\Storage;
 
 class TicketWorkflowService
 {
@@ -18,8 +20,7 @@ class TicketWorkflowService
         protected SlaManagementService $slaService,
         protected NotificationService $notificationService,
         protected AuditLogService $auditLogService
-    ) {
-    }
+    ) {}
 
     /**
      * Create a new complaint ticket.
@@ -29,7 +30,13 @@ class TicketWorkflowService
         return DB::transaction(function () use ($data, $complainant) {
             $trackingId = $this->ticketNumberService->generateTrackingId();
 
-            $ticket = new Ticket();
+            $priority = $data['priority'] ?? null;
+            if (empty($priority) && ! empty($data['category_id'])) {
+                $category = ComplaintCategory::find($data['category_id']);
+                $priority = $category?->default_priority ?? 'medium';
+            }
+
+            $ticket = new Ticket;
             $ticket->tracking_id = $trackingId;
             $ticket->complainant_id = $complainant->id;
             $ticket->department_id = $data['department_id'] ?? $complainant->department_id;
@@ -38,7 +45,7 @@ class TicketWorkflowService
             $ticket->asset_id = $data['asset_id'] ?? null;
             $ticket->title = $data['title'];
             $ticket->description = $data['description'];
-            $ticket->priority = $data['priority'] ?? 'medium';
+            $ticket->priority = $priority ?: 'medium';
             $ticket->status = 'submitted';
             $ticket->location = $data['location'] ?? null;
             $ticket->room_number = $data['room_number'] ?? null;
@@ -54,6 +61,25 @@ class TicketWorkflowService
             $this->slaService->setInitialDeadlines($ticket);
             $ticket->save();
 
+            // Persist uploaded supporting documents (max 2MB each)
+            if (! empty($data['attachment_files']) && is_array($data['attachment_files'])) {
+                $disk = Storage::disk('public');
+                foreach ($data['attachment_files'] as $filePath) {
+                    if (! is_string($filePath) || $filePath === '') {
+                        continue;
+                    }
+                    TicketAttachment::create([
+                        'ticket_id' => $ticket->id,
+                        'uploaded_by_user_id' => $complainant->id,
+                        'file_name' => basename($filePath),
+                        'file_path' => $filePath,
+                        'file_size' => $disk->exists($filePath) ? $disk->size($filePath) : 0,
+                        'file_type' => $disk->exists($filePath) ? ($disk->mimeType($filePath) ?: null) : null,
+                        'is_internal' => false,
+                    ]);
+                }
+            }
+
             // Record status timeline
             TicketStatusHistory::create([
                 'ticket_id' => $ticket->id,
@@ -61,7 +87,7 @@ class TicketWorkflowService
                 'from_status' => null,
                 'to_status' => 'submitted',
                 'action_label' => 'Complaint Submitted',
-                'comment' => 'Complaint lodged by ' . $complainant->name,
+                'comment' => 'Complaint lodged by '.$complainant->name,
                 'is_visible_to_complainant' => true,
             ]);
 
@@ -92,40 +118,87 @@ class TicketWorkflowService
     }
 
     /**
-     * Assign or reassign a technician.
+     * Assign one or multiple technicians to a ticket.
+     *
+     * @param  array<int>  $technicianIds
      */
-    public function assignTechnician(Ticket $ticket, User $technician, User $assigner, ?string $notes = null): Ticket
+    public function assignTechnicians(Ticket $ticket, array $technicianIds, User $assigner, ?string $notes = null, ?string $priority = null): Ticket
     {
-        return DB::transaction(function () use ($ticket, $technician, $assigner, $notes) {
-            $previousTechnicianId = $ticket->assigned_technician_id;
-            $isReassignment = !empty($previousTechnicianId) && $previousTechnicianId !== $technician->id;
+        return DB::transaction(function () use ($ticket, $technicianIds, $assigner, $notes, $priority) {
+            $technicianIds = array_values(array_filter(array_unique(array_map('intval', $technicianIds))));
+            if (empty($technicianIds)) {
+                throw new \InvalidArgumentException('At least one technician must be selected.');
+            }
+
+            $technicians = User::whereIn('id', $technicianIds)->where('is_active', true)->get();
+            if ($technicians->isEmpty()) {
+                throw new \InvalidArgumentException('No valid active technicians found.');
+            }
 
             $fromStatus = $ticket->status;
-            $newStatus = in_array($ticket->status, ['in_progress', 'on_hold'], true) ? $ticket->status : 'assigned';
+            $newStatus = in_array($ticket->status, ['on_hold'], true) ? $ticket->status : 'in_progress';
 
-            $ticket->assigned_technician_id = $technician->id;
+            $oldPriority = $ticket->priority;
+            if ($priority && in_array($priority, ['low', 'medium', 'high', 'critical'], true)) {
+                $ticket->priority = $priority;
+            }
+
+            $ticket->assigned_technician_id = $technicians->first()->id;
             $ticket->assigned_at = now();
+            $ticket->work_started_at = $ticket->work_started_at ?? now();
             $ticket->status = $newStatus;
+
+            // Recalculate SLA targets if priority changed
+            if ($ticket->wasChanged('priority')) {
+                $this->slaService->setInitialDeadlines($ticket);
+            }
 
             // Fulfill SLA response
             $this->slaService->markResponseFulfilled($ticket);
             $ticket->save();
 
-            // Assignment record
-            TicketAssignment::create([
-                'ticket_id' => $ticket->id,
-                'assigned_to_user_id' => $technician->id,
-                'assigned_by_user_id' => $assigner->id,
-                'previous_technician_id' => $previousTechnicianId,
-                'notes' => $notes,
-                'assigned_at' => now(),
-            ]);
+            // Deactivate any assignments that were removed from the selection
+            $currentAssignments = TicketAssignment::where('ticket_id', $ticket->id)
+                ->where('is_active', true)
+                ->get();
 
-            // Timeline record
-            $actionLabel = $isReassignment ? 'Technician Reassigned' : 'Technician Assigned';
-            $historyComment = $isReassignment
-                ? "Reassigned to {$technician->name} ({$technician->designation}) by {$assigner->name}."
-                : "Assigned to {$technician->name} ({$technician->designation}) by {$assigner->name}.";
+            $existingUserIds = [];
+            foreach ($currentAssignments as $assignment) {
+                if (! in_array($assignment->assigned_to_user_id, $technicianIds, true)) {
+                    $assignment->is_active = false;
+                    $assignment->save();
+                } else {
+                    $existingUserIds[] = $assignment->assigned_to_user_id;
+                    if ($notes) {
+                        $assignment->notes = $notes;
+                        $assignment->save();
+                    }
+                }
+            }
+
+            $newlyAssignedTechs = collect();
+            foreach ($technicians as $tech) {
+                if (! in_array($tech->id, $existingUserIds, true)) {
+                    TicketAssignment::create([
+                        'ticket_id' => $ticket->id,
+                        'assigned_to_user_id' => $tech->id,
+                        'assigned_by_user_id' => $assigner->id,
+                        'status' => 'in_progress',
+                        'notes' => $notes,
+                        'started_at' => now(),
+                        'assigned_at' => now(),
+                        'is_active' => true,
+                    ]);
+                    $newlyAssignedTechs->push($tech);
+                }
+            }
+
+            $techNames = $technicians->pluck('name')->join(', ');
+            $historyComment = "Assigned to {$techNames} by {$assigner->name}. Status automatically moved to In Progress.";
+
+            if ($priority && $priority !== $oldPriority) {
+                $historyComment .= ' Priority adjusted to '.ucfirst($priority).'.';
+            }
 
             if ($notes) {
                 $historyComment .= " Note: {$notes}";
@@ -136,35 +209,46 @@ class TicketWorkflowService
                 'changed_by_user_id' => $assigner->id,
                 'from_status' => $fromStatus,
                 'to_status' => $newStatus,
-                'action_label' => $actionLabel,
+                'action_label' => 'Technicians Assigned & In Progress',
                 'comment' => $historyComment,
                 'is_visible_to_complainant' => true,
             ]);
 
             // Audit log
             $this->auditLogService->log(
-                action: $isReassignment ? 'reassigned_technician' : 'assigned_technician',
+                action: 'assigned_technicians',
                 auditable: $ticket,
-                description: "Ticket {$ticket->tracking_id} assigned to {$technician->name} by {$assigner->name}"
+                description: "Ticket {$ticket->tracking_id} assigned to [{$techNames}] by {$assigner->name}"
             );
 
             // Notifications
             $this->notificationService->notifyComplainant(
                 $ticket,
                 'assigned',
-                'Technician Assigned',
-                "Your complaint {$ticket->tracking_id} has been assigned to {$technician->name}, {$technician->designation}. You will receive further updates as work progresses."
+                'Technician(s) Assigned',
+                "Your complaint {$ticket->tracking_id} has been assigned to {$techNames}. You will receive further updates as work progresses."
             );
 
-            $this->notificationService->notifyTechnician(
-                $ticket,
-                'assigned',
-                'Ticket Assigned To You',
-                "You have been assigned complaint {$ticket->tracking_id}: {$ticket->title}. Assigned by {$assigner->name}."
-            );
+            foreach ($newlyAssignedTechs as $tech) {
+                $this->notificationService->sendNotification(
+                    collect([$tech]),
+                    $ticket,
+                    'assigned',
+                    'Ticket Assigned To You',
+                    "You have been assigned complaint {$ticket->tracking_id}: {$ticket->title}. Assigned by {$assigner->name}."
+                );
+            }
 
             return $ticket;
         });
+    }
+
+    /**
+     * Assign or reassign a single technician (wrapper).
+     */
+    public function assignTechnician(Ticket $ticket, User $technician, User $assigner, ?string $notes = null, ?string $priority = null): Ticket
+    {
+        return $this->assignTechnicians($ticket, [$technician->id], $assigner, $notes, $priority);
     }
 
     /**
@@ -216,24 +300,159 @@ class TicketWorkflowService
     }
 
     /**
-     * Mark work as completed and request complainant confirmation.
+     * Update an individual technician's assignment status.
+     */
+    public function updateTechnicianAssignmentStatus(Ticket $ticket, User $technician, string $status, ?string $remarks = null): Ticket
+    {
+        return DB::transaction(function () use ($ticket, $technician, $status, $remarks) {
+            $assignment = TicketAssignment::where('ticket_id', $ticket->id)
+                ->where('assigned_to_user_id', $technician->id)
+                ->where('is_active', true)
+                ->first();
+
+            if (! $assignment) {
+                $assignment = TicketAssignment::create([
+                    'ticket_id' => $ticket->id,
+                    'assigned_to_user_id' => $technician->id,
+                    'assigned_by_user_id' => $technician->id,
+                    'status' => $status,
+                    'notes' => null,
+                    'remarks' => $remarks,
+                    'started_at' => now(),
+                    'completed_at' => $status === 'completed' ? now() : null,
+                    'assigned_at' => now(),
+                    'is_active' => true,
+                ]);
+            } else {
+                $assignment->status = $status;
+                if ($remarks !== null) {
+                    $assignment->remarks = $remarks;
+                }
+                if ($status === 'completed') {
+                    $assignment->completed_at = now();
+                } elseif ($status === 'in_progress') {
+                    $assignment->started_at = $assignment->started_at ?? now();
+                    $assignment->completed_at = null;
+                }
+                $assignment->save();
+            }
+
+            $statusLabel = match ($status) {
+                'completed' => 'Completed / Resolved',
+                'on_hold' => 'On Hold',
+                default => 'In Progress',
+            };
+
+            // Status history
+            TicketStatusHistory::create([
+                'ticket_id' => $ticket->id,
+                'changed_by_user_id' => $technician->id,
+                'from_status' => $ticket->status,
+                'to_status' => $ticket->status,
+                'action_label' => "Technician Progress: {$technician->name}",
+                'comment' => "{$technician->name} updated task status to {$statusLabel}.".($remarks ? " Remarks: {$remarks}" : ''),
+                'is_visible_to_complainant' => true,
+            ]);
+
+            // Add comment in ticket timeline
+            if ($remarks) {
+                TicketComment::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id' => $technician->id,
+                    'comment' => "[{$technician->name} — Status: {$statusLabel}] {$remarks}",
+                    'is_internal' => false,
+                    'type' => 'investigation',
+                ]);
+            }
+
+            // Check if all active assignments are now completed
+            $freshTicket = $ticket->fresh(['activeAssignments.technician']);
+            if ($freshTicket->areAllAssignmentsCompleted()) {
+                // All assigned technicians finished their parts -> close ticket
+                $fromStatus = $ticket->status;
+                $ticket->status = 'closed';
+                $ticket->completed_at = now();
+                $ticket->closed_at = now();
+
+                $summaries = $freshTicket->activeAssignments
+                    ->map(fn ($a) => "{$a->technician?->name}: ".($a->remarks ?: 'Task completed'))
+                    ->filter()
+                    ->join(' | ');
+
+                $ticket->resolution_summary = $summaries ?: 'All assigned tasks marked completed.';
+                $ticket->save();
+
+                TicketStatusHistory::create([
+                    'ticket_id' => $ticket->id,
+                    'changed_by_user_id' => $technician->id,
+                    'from_status' => $fromStatus,
+                    'to_status' => 'closed',
+                    'action_label' => 'All Assignments Completed & Closed',
+                    'comment' => "All assigned staff have completed their tasks. Complaint marked resolved and closed. Resolution: {$ticket->resolution_summary}",
+                    'is_visible_to_complainant' => true,
+                ]);
+
+                $this->auditLogService->log(
+                    action: 'work_completed',
+                    auditable: $ticket,
+                    description: "Ticket {$ticket->tracking_id} closed as all assigned staff completed tasks."
+                );
+
+                $this->notificationService->notifyComplainant(
+                    $ticket,
+                    'confirmed_resolved',
+                    'Complaint Marked Resolved & Closed',
+                    "Your complaint {$ticket->tracking_id} has been marked as resolved and closed. All assigned technicians have finished work. Resolution: {$ticket->resolution_summary}. If the issue still persists, you can report it again using the portal."
+                );
+
+                $this->notificationService->notifyItLeadership(
+                    $ticket,
+                    'closed',
+                    'Complaint Closed - All Tasks Completed',
+                    "Complaint {$ticket->tracking_id} was automatically closed as all assigned technicians marked their tasks completed."
+                );
+            } else {
+                $this->notificationService->notifyItLeadership(
+                    $ticket,
+                    'task_progress',
+                    "Task Progress: {$ticket->tracking_id}",
+                    "{$technician->name} updated task status on {$ticket->tracking_id} to {$statusLabel}.".($remarks ? " Note: {$remarks}" : '')
+                );
+            }
+
+            return $ticket;
+        });
+    }
+
+    /**
+     * Mark work as resolved and close the ticket immediately.
      */
     public function markWorkCompleted(Ticket $ticket, User $user, string $resolutionSummary): Ticket
     {
         return DB::transaction(function () use ($ticket, $user, $resolutionSummary) {
             $fromStatus = $ticket->status;
-            $ticket->status = 'awaiting_confirmation';
+            $ticket->status = 'closed';
             $ticket->completed_at = now();
+            $ticket->closed_at = now();
             $ticket->resolution_summary = $resolutionSummary;
             $ticket->save();
+
+            // Mark all active assignments as completed
+            TicketAssignment::where('ticket_id', $ticket->id)
+                ->where('is_active', true)
+                ->update([
+                    'status' => 'completed',
+                    'completed_at' => now(),
+                    'remarks' => $resolutionSummary,
+                ]);
 
             TicketStatusHistory::create([
                 'ticket_id' => $ticket->id,
                 'changed_by_user_id' => $user->id,
                 'from_status' => $fromStatus,
-                'to_status' => 'awaiting_confirmation',
-                'action_label' => 'Work Completed / Awaiting Confirmation',
-                'comment' => "Resolution summary: {$resolutionSummary}",
+                'to_status' => 'closed',
+                'action_label' => 'Resolved & Closed',
+                'comment' => "Resolved and closed by {$user->name}. Action taken: {$resolutionSummary}",
                 'is_visible_to_complainant' => true,
             ]);
 
@@ -248,14 +467,14 @@ class TicketWorkflowService
             $this->auditLogService->log(
                 action: 'work_completed',
                 auditable: $ticket,
-                description: "Work marked completed on ticket {$ticket->tracking_id} by {$user->name}"
+                description: "Ticket {$ticket->tracking_id} marked resolved and closed by {$user->name}"
             );
 
             $this->notificationService->notifyComplainant(
                 $ticket,
-                'work_completed',
-                'Work Completed - Confirmation Required',
-                "Your complaint {$ticket->tracking_id} has been marked as resolved by the IT support team. Please log in to confirm whether your issue has been resolved."
+                'confirmed_resolved',
+                'Complaint Marked Resolved & Closed',
+                "Your complaint {$ticket->tracking_id} has been marked as resolved and closed. Resolution: {$resolutionSummary}. If the issue still persists, you can report it again using the portal."
             );
 
             return $ticket;
@@ -340,6 +559,14 @@ class TicketWorkflowService
 
             // Resume SLA
             $this->slaService->resumeSla($ticket);
+
+            // Reset all active assignments back to in_progress
+            TicketAssignment::where('ticket_id', $ticket->id)
+                ->where('is_active', true)
+                ->update([
+                    'status' => 'in_progress',
+                    'completed_at' => null,
+                ]);
 
             TicketStatusHistory::create([
                 'ticket_id' => $ticket->id,
@@ -474,7 +701,7 @@ class TicketWorkflowService
                     'Complainant Responded',
                     "The complainant has provided the requested details for {$ticket->tracking_id}: {$comment}"
                 );
-            } elseif (!$isInternal && $user->id !== $ticket->complainant_id) {
+            } elseif (! $isInternal && $user->id !== $ticket->complainant_id) {
                 // Public technician update
                 $this->notificationService->notifyComplainant(
                     $ticket,

@@ -3,7 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Ticket;
-use Filament\Actions\ViewAction;
+use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -14,7 +14,7 @@ class RecentComplaintsWidget extends TableWidget
 
     protected static bool $isLazy = false;
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 4;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -96,7 +96,7 @@ class RecentComplaintsWidget extends TableWidget
                     ->sortable(),
             ])
             ->actions([
-                \Filament\Actions\Action::make('view')
+                Action::make('view')
                     ->label('View')
                     ->icon('heroicon-o-eye')
                     ->url(fn (Ticket $record): string => route('filament.admin.resources.tickets.view', ['record' => $record])),

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\EmailSettingsService;
 use BackedEnum;
@@ -33,8 +34,9 @@ class EmailSettings extends Page
 
     public static function canAccess(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
@@ -42,7 +44,7 @@ class EmailSettings extends Page
     {
         $settings = app(EmailSettingsService::class)->getSettings();
         // Mask the password for security
-        $maskedPassword = !empty($settings['password']) ? '••••••••••••' : '';
+        $maskedPassword = ! empty($settings['password']) ? '••••••••••••' : '';
 
         $this->form->fill([
             'is_enabled' => $settings['is_enabled'],

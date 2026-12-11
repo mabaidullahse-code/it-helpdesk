@@ -7,6 +7,7 @@ use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\Department;
 use App\Models\User;
+use App\Services\PermissionRegistry;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -25,7 +26,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Hash;
 use UnitEnum;
 
 class UserResource extends Resource
@@ -40,53 +40,80 @@ class UserResource extends Resource
 
     public static function canViewAny(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
-        return $user && ($user->isSuperAdmin() || $user->isDepartmentHod());
+
+        return $user && ($user->isSuperAdmin() || $user->isDepartmentHod() || $user->can('view_any_user'));
     }
 
     public static function canCreate(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
-        return $user && ($user->isSuperAdmin() || $user->isDepartmentHod());
+
+        return $user && ($user->isSuperAdmin() || $user->isDepartmentHod() || $user->can('create_user'));
     }
 
     public static function canEdit(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
-        if (!$user) return false;
-        if ($user->isSuperAdmin()) return true;
-        if ($user->isDepartmentHod()) {
+        if (! $user) {
+            return false;
+        }
+
+        // Hidden accounts can only be edited by themselves
+        if ($record instanceof User && User::isHiddenAccount($record->username)) {
+            return $user->username === $record->username;
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        if ($user->isDepartmentHod() || $user->can('edit_user')) {
             if ($record->id === $user->id) {
                 return true;
             }
-            return $record->department_id === $user->department_id 
-                && $record->role !== 'super_admin'
-                && $record->role !== 'department_hod';
+
+            return $record->department_id === $user->department_id
+                && ! in_array($record->role, ['super_admin', 'Super Administrator'], true)
+                && ! in_array($record->role, ['department_hod', 'Department HOD'], true);
         }
+
         return false;
     }
 
     public static function canDelete(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
-        return $user && $user->isSuperAdmin();
+
+        // Hidden accounts cannot be deleted by anyone
+        if ($record instanceof User && User::isHiddenAccount($record->username)) {
+            return false;
+        }
+
+        return $user && ($user->isSuperAdmin() || $user->can('delete_user'));
     }
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
 
-        if ($user && $user->isSuperAdmin()) {
-            return parent::getEloquentQuery();
+        $query = parent::getEloquentQuery();
+
+        // Hide system-level hidden accounts from everyone except themselves
+        if (! $user || ! User::isHiddenAccount($user->username)) {
+            $query->whereNotIn('username', User::HIDDEN_USERNAMES);
+        }
+
+        if ($user && ($user->isSuperAdmin() || $user->can('view_any_user'))) {
+            return $query;
         }
 
         if ($user && $user->isDepartmentHod()) {
-            return parent::getEloquentQuery()
+            return $query
                 ->where('department_id', $user->department_id)
                 ->where(function ($q) use ($user) {
                     $q->where('id', $user->id)
@@ -97,12 +124,12 @@ class UserResource extends Resource
                 });
         }
 
-        return parent::getEloquentQuery()->whereRaw('1 = 0');
+        return $query->whereRaw('1 = 0');
     }
 
     public static function form(Schema $schema): Schema
     {
-        /** @var \App\Models\User|null $authUser */
+        /** @var User|null $authUser */
         $authUser = auth()->user();
         $isSuperAdmin = $authUser && $authUser->isSuperAdmin();
 
@@ -142,58 +169,25 @@ class UserResource extends Resource
                                 ->label('Department')
                                 ->options(Department::where('is_active', true)->pluck('name', 'id'))
                                 ->default($authUser?->department_id)
-                                ->disabled(!$isSuperAdmin)
+                                ->disabled(! $isSuperAdmin)
                                 ->dehydrated(true)
                                 ->required(),
                             Select::make('role')
                                 ->label('Role')
-                                ->options(function (string $operation = 'edit') use ($isSuperAdmin, $authUser) {
-                                    if ($isSuperAdmin) {
-                                        return [
-                                            'super_admin' => 'Super Administrator',
-                                            'department_hod' => 'Department HOD',
-                                            'it_technician' => 'IT Support Technician',
-                                            'employee' => 'Department Employee / Complainant',
-                                        ];
-                                    }
-
-                                    if ($operation === 'create') {
-                                        if ($authUser && $authUser->isItHod()) {
-                                            return [
-                                                'it_technician' => 'IT Support Technician',
-                                                'employee' => 'Department Employee',
-                                            ];
-                                        }
-
-                                        return [
-                                            'employee' => 'Department Employee',
-                                        ];
-                                    }
-
-                                    if ($authUser && $authUser->isItHod()) {
-                                        return [
-                                            'department_hod' => 'Department HOD',
-                                            'it_technician' => 'IT Support Technician',
-                                            'employee' => 'Department Employee',
-                                        ];
-                                    }
-
-                                    return [
-                                        'department_hod' => 'Department HOD',
-                                        'employee' => 'Department Employee',
-                                    ];
-                                })
-                                ->default('employee')
+                                ->options(fn () => PermissionRegistry::getSelectableRoleOptions($isSuperAdmin))
+                                ->searchable()
+                                ->default('Department Employee / Complainant')
+                                ->required()
                                 ->disabled(function (?User $record) use ($isSuperAdmin, $authUser): bool {
                                     if ($isSuperAdmin) {
                                         return false;
                                     }
 
                                     // HOD can never change their own role or any HOD's role
-                                    return $record?->id === $authUser?->id || $record?->role === 'department_hod';
+                                    return $record?->id === $authUser?->id || in_array($record?->role, ['department_hod', 'Department HOD', 'super_admin', 'Super Administrator'], true);
                                 })
                                 ->helperText(function (?User $record) use ($isSuperAdmin, $authUser): ?string {
-                                    if (!$isSuperAdmin && ($record?->id === $authUser?->id || $record?->role === 'department_hod')) {
+                                    if (! $isSuperAdmin && ($record?->id === $authUser?->id || $record?->role === 'department_hod')) {
                                         return 'The Department HOD role is permanent and cannot be modified.';
                                     }
 
@@ -205,7 +199,6 @@ class UserResource extends Resource
                                 ->label('Set Account Password')
                                 ->password()
                                 ->revealable()
-                                ->dehydrateStateUsing(fn ($state) => filled($state) ? Hash::make($state) : null)
                                 ->dehydrated(fn ($state) => filled($state))
                                 ->required(fn (string $operation): bool => $operation === 'create')
                                 ->helperText('Leave blank when editing to preserve the existing password.'),
@@ -214,19 +207,21 @@ class UserResource extends Resource
                                 ->password()
                                 ->revealable()
                                 ->nullable()
+                                ->formatStateUsing(fn ($state) => (is_string($state) && preg_match('/^\$2[abxy]\$|^(\$argon2)/', $state)) ? null : $state)
                                 ->helperText('Stored plain text password for administrative reference and recovery.'),
                             Toggle::make('is_active')
                                 ->label('Account Active')
                                 ->default(true)
-                                ->disabled(fn (?User $record) => !$isSuperAdmin || $record?->id === $authUser?->id)
+                                ->disabled(fn (?User $record) => ! $isSuperAdmin || $record?->id === $authUser?->id)
                                 ->dehydrated(true)
                                 ->helperText(function (?User $record) use ($isSuperAdmin, $authUser): ?string {
-                                    if (!$isSuperAdmin) {
+                                    if (! $isSuperAdmin) {
                                         return 'Only Super Administrators can activate or deactivate accounts.';
                                     }
                                     if ($record?->id === $authUser?->id) {
                                         return 'You cannot deactivate your own account.';
                                     }
+
                                     return null;
                                 }),
                         ]),
@@ -260,17 +255,11 @@ class UserResource extends Resource
                 TextColumn::make('role')
                     ->label('Role')
                     ->badge()
-                    ->formatStateUsing(fn ($state) => match ($state) {
-                        'super_admin' => 'Super Admin',
-                        'department_hod' => 'Department HOD',
-                        'it_technician' => 'IT Technician',
-                        'employee' => 'Employee',
-                        default => $state,
-                    })
+                    ->formatStateUsing(fn ($state) => PermissionRegistry::SYSTEM_ROLES[$state] ?? $state)
                     ->color(fn ($state) => match ($state) {
-                        'super_admin' => 'danger',
-                        'department_hod' => 'warning',
-                        'it_technician' => 'info',
+                        'super_admin', 'Super Administrator' => 'danger',
+                        'department_hod', 'Department HOD' => 'warning',
+                        'it_technician', 'IT Support Technician' => 'info',
                         default => 'secondary',
                     })
                     ->sortable(),
@@ -284,6 +273,13 @@ class UserResource extends Resource
                     ->placeholder('—')
                     ->badge()
                     ->color('gray')
+                    ->formatStateUsing(function ($state): string {
+                        if (blank($state) || (is_string($state) && preg_match('/^\$2[abxy]\$|^(\$argon2)/', $state))) {
+                            return '—';
+                        }
+
+                        return (string) $state;
+                    })
                     ->searchable(),
                 TextColumn::make('phone')
                     ->label('Phone')
@@ -296,12 +292,7 @@ class UserResource extends Resource
                 SelectFilter::make('department')
                     ->relationship('department', 'name'),
                 SelectFilter::make('role')
-                    ->options([
-                        'super_admin' => 'Super Administrator',
-                        'department_hod' => 'Department HOD',
-                        'it_technician' => 'IT Support Technician',
-                        'employee' => 'Department Employee',
-                    ]),
+                    ->options(fn () => PermissionRegistry::getSelectableRoleOptions(true)),
             ])
             ->recordActions([
                 EditAction::make()

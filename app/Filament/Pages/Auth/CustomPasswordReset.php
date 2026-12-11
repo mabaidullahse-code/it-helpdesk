@@ -18,9 +18,13 @@ class CustomPasswordReset extends SimplePage
     public int $step = 1; // 1: Enter email/username, 2: Enter 4-digit OTP & new password
 
     public string $login = '';
+
     public string $email = '';
+
     public string $otp = '';
+
     public string $password = '';
+
     public string $password_confirmation = '';
 
     public function mount(): void
@@ -55,7 +59,7 @@ class CustomPasswordReset extends SimplePage
         $search = trim($this->login);
         $user = User::where('email', $search)->orWhere('username', $search)->first();
 
-        if (!$user) {
+        if (! $user) {
             throw ValidationException::withMessages([
                 'login' => 'No account found matching this email or username.',
             ]);
@@ -67,7 +71,7 @@ class CustomPasswordReset extends SimplePage
             ]);
         }
 
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             throw ValidationException::withMessages([
                 'login' => 'This account has been deactivated. Please contact IT Administration.',
             ]);
@@ -107,7 +111,7 @@ class CustomPasswordReset extends SimplePage
 
         $otpRecord = app(OtpService::class)->verify($this->email, 'password_reset', $this->otp);
 
-        if (!$otpRecord) {
+        if (! $otpRecord) {
             throw ValidationException::withMessages([
                 'otp' => 'Invalid or expired 4-digit code (valid for 30 minutes). Please check your email or click Resend.',
             ]);
@@ -115,7 +119,7 @@ class CustomPasswordReset extends SimplePage
 
         $user = User::where('email', $this->email)->first();
 
-        if (!$user) {
+        if (! $user) {
             throw ValidationException::withMessages([
                 'otp' => 'Unable to locate user account.',
             ]);
@@ -145,6 +149,7 @@ class CustomPasswordReset extends SimplePage
     {
         if (empty($this->email)) {
             $this->step = 1;
+
             return;
         }
 
@@ -169,4 +174,3 @@ class CustomPasswordReset extends SimplePage
         $this->otp = '';
     }
 }
-

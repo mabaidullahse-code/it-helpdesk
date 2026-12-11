@@ -90,10 +90,10 @@ class ComplaintsCategoryChart extends ChartWidget
                     $q->accessibleBy($user);
                 }
             }])
-            ->having('tickets_count', '>', 0)
-            ->orderByDesc('tickets_count')
-            ->take(6)
-            ->get();
+                ->having('tickets_count', '>', 0)
+                ->orderByDesc('tickets_count')
+                ->take(6)
+                ->get();
 
             $palette = ['#059669', '#0284c7', '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6', '#64748b'];
 
@@ -129,4 +129,3 @@ class ComplaintsCategoryChart extends ChartWidget
         return 'doughnut';
     }
 }
-

@@ -10,6 +10,7 @@ use App\Models\KnowledgeArticle;
 use App\Models\SlaPolicy;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\PermissionRegistry;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -17,6 +18,9 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Ensure default roles and granular permissions are seeded
+        PermissionRegistry::seedDefaultRolesAndPermissions();
+
         // 1 & 2. Seed Departments and Users
         $this->call(UserSeeder::class);
 

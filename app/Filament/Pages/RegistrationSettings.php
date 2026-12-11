@@ -3,15 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Models\SystemSetting;
+use App\Models\User;
 use App\Services\AuditLogService;
 use BackedEnum;
 use Filament\Forms\Components\TagsInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -33,8 +31,9 @@ class RegistrationSettings extends Page
 
     public static function canAccess(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
@@ -146,7 +145,7 @@ class RegistrationSettings extends Page
 
         foreach ($allowed as $item) {
             $cleanItem = ltrim(strtolower(trim($item)), '@');
-            if ($domain === $cleanItem || str_ends_with($domain, '.' . $cleanItem)) {
+            if ($domain === $cleanItem || str_ends_with($domain, '.'.$cleanItem)) {
                 return true;
             }
         }
@@ -162,4 +161,3 @@ class RegistrationSettings extends Page
         return (bool) SystemSetting::getValue('allow_registration', true);
     }
 }
-

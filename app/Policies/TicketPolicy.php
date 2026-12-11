@@ -18,15 +18,16 @@ class TicketPolicy
             return true;
         }
 
-        if ($user->isItTechnician()) {
-            return $ticket->assigned_technician_id === $user->id;
+        // Assigned user can view their assigned ticket
+        if ($ticket->isAssignedTo($user)) {
+            return true;
         }
 
         if ($user->isDepartmentHod()) {
             return $ticket->department_id === $user->department_id;
         }
 
-        // Complainant only sees their own ticket
+        // Complainant can view their own ticket
         return $ticket->complainant_id === $user->id;
     }
 
@@ -42,12 +43,12 @@ class TicketPolicy
 
     public function startWork(User $user, Ticket $ticket): bool
     {
-        return $user->isSuperAdmin() || $user->isItHod() || ($user->isItTechnician() && $ticket->assigned_technician_id === $user->id);
+        return $user->isSuperAdmin() || $user->isItHod() || $ticket->isAssignedTo($user);
     }
 
     public function completeWork(User $user, Ticket $ticket): bool
     {
-        return $user->isSuperAdmin() || $user->isItHod() || ($user->isItTechnician() && $ticket->assigned_technician_id === $user->id);
+        return $user->isSuperAdmin() || $user->isItHod() || $ticket->isAssignedTo($user);
     }
 
     public function confirmResolution(User $user, Ticket $ticket): bool

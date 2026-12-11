@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use App\Models\EmailNotificationLog;
-use App\Models\SystemSetting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\EmailSettingsService;
@@ -11,11 +10,14 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use Throwable;
 
-class TicketEventNotification extends Notification
+class TicketEventNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    public int $tries = 3;
+
+    public int $timeout = 60;
 
     public function __construct(
         public Ticket $ticket,
@@ -24,6 +26,7 @@ class TicketEventNotification extends Notification
         public string $messageContent,
         public ?string $actionUrl = null
     ) {
+        $this->afterCommit = true;
     }
 
     public function via(object $notifiable): array
@@ -31,7 +34,7 @@ class TicketEventNotification extends Notification
         $channels = ['database'];
 
         // Send email if user has an email address
-        if (!empty($notifiable->email)) {
+        if (! empty($notifiable->email)) {
             $channels[] = 'mail';
         }
 
@@ -77,9 +80,9 @@ class TicketEventNotification extends Notification
             ->line("**Ticket Tracking ID:** {$this->ticket->tracking_id}")
             ->line("**Complaint Title:** {$this->ticket->title}")
             ->line("**Current Status:** {$statusLabel}")
-            ->line("**Department:** " . ($this->ticket->department?->name ?? 'N/A'))
-            ->line("**Category:** " . ($this->ticket->category?->name ?? 'N/A'))
-            ->line("**Priority:** " . ucfirst($this->ticket->priority));
+            ->line('**Department:** '.($this->ticket->department?->name ?? 'N/A'))
+            ->line('**Category:** '.($this->ticket->category?->name ?? 'N/A'))
+            ->line('**Priority:** '.ucfirst($this->ticket->priority));
 
         if ($this->ticket->assignedTechnician) {
             $mailMessage->line("**Assigned Technician:** {$this->ticket->assignedTechnician->name} ({$this->ticket->assignedTechnician->designation})");

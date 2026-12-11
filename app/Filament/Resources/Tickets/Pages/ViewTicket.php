@@ -3,13 +3,13 @@
 namespace App\Filament\Resources\Tickets\Pages;
 
 use App\Filament\Resources\Tickets\TicketResource;
-use App\Models\Department;
 use App\Models\Ticket;
+use App\Models\TicketAssignment;
 use App\Models\User;
 use App\Services\ReportExportService;
 use App\Services\TicketWorkflowService;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Radio;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -22,26 +22,35 @@ class ViewTicket extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            // Assign / Reassign Technician (IT HOD / Super Admin)
+            EditAction::make()
+                ->label('Edit Complaint')
+                ->icon('heroicon-o-pencil-square')
+                ->visible(fn () => TicketResource::canEdit($this->getRecord())),
+
+            // Assign / Reassign Technicians (IT HOD / Super Admin)
             Action::make('assign_technician')
-                ->label('Assign Technician')
+                ->label(fn () => count($this->getRecord()->getActiveAssignedUserIds()) > 0 ? 'Reassign / Manage Technicians' : 'Assign Technicians')
                 ->icon('heroicon-o-user-plus')
                 ->color('primary')
-                ->visible(fn () => auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod())
+                ->visible(fn () => (auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod()) && ! $this->getRecord()->isClosed())
                 ->form([
-                    Select::make('technician_id')
-                        ->label('Select Technician')
-                        ->options(function () {
-                            return User::where('role', 'it_technician')
-                                ->where('is_active', true)
-                                ->withCount(['assignedTickets' => function ($q) {
-                                    $q->whereNotIn('status', ['closed', 'cancelled']);
-                                }])
-                                ->get()
-                                ->mapWithKeys(function ($tech) {
-                                    return [$tech->id => "{$tech->name} ({$tech->designation}) — Active Load: {$tech->assigned_tickets_count}"];
-                                });
-                        })
+                    Select::make('technician_ids')
+                        ->label('Select Technicians / Staff (Multiple Allowed)')
+                        ->multiple()
+                        ->options(fn () => User::getAssignableTechnicians())
+                        ->default(fn () => $this->getRecord()->getActiveAssignedUserIds())
+                        ->searchable()
+                        ->required()
+                        ->helperText('You can select one or multiple staff members to work on this complaint together.'),
+                    Select::make('priority')
+                        ->label('Priority Level')
+                        ->options([
+                            'low' => 'Low — Minor routine assistance',
+                            'medium' => 'Medium — Single user disruption',
+                            'high' => 'High — Departmental disruption',
+                            'critical' => 'Critical — Organization-wide outage',
+                        ])
+                        ->default(fn () => $this->getRecord()->priority ?? 'medium')
                         ->required(),
                     Textarea::make('notes')
                         ->label('Assignment Instructions / Notes')
@@ -50,13 +59,96 @@ class ViewTicket extends ViewRecord
                 ->action(function (array $data) {
                     /** @var Ticket $record */
                     $record = $this->getRecord();
-                    $technician = User::findOrFail($data['technician_id']);
-                    app(TicketWorkflowService::class)->assignTechnician($record, $technician, auth()->user(), $data['notes'] ?? null);
+                    app(TicketWorkflowService::class)->assignTechnicians(
+                        $record,
+                        $data['technician_ids'],
+                        auth()->user(),
+                        $data['notes'] ?? null,
+                        $data['priority'] ?? null
+                    );
                     Notification::make()
-                        ->title('Technician Assigned')
-                        ->body("Ticket {$record->tracking_id} successfully assigned to {$technician->name}. Complainant has been notified via email.")
+                        ->title('Technicians Assigned')
+                        ->body("Ticket {$record->tracking_id} successfully assigned to staff. Complainant and technicians have been notified.")
                         ->success()
                         ->send();
+                }),
+
+            // Update Individual Technician Status (Assigned Staff / IT HOD / Super Admin)
+            Action::make('update_individual_status')
+                ->label('Update My Task Status')
+                ->icon('heroicon-o-wrench-screwdriver')
+                ->color('info')
+                ->visible(fn () => ! $this->getRecord()->isClosed() &&
+                    ($this->getRecord()->isAssignedTo(auth()->user()) || auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod()))
+                ->form(function () {
+                    $user = auth()->user();
+                    $isLeadership = $user?->isSuperAdmin() || $user?->isItHod();
+                    $activeAssignedIds = $this->getRecord()->getActiveAssignedUserIds();
+
+                    $schema = [];
+
+                    // If leadership and multiple technicians assigned, allow choosing which technician to update for
+                    if ($isLeadership && count($activeAssignedIds) > 1 && ! in_array($user->id, $activeAssignedIds, true)) {
+                        $schema[] = Select::make('technician_id')
+                            ->label('Update Status For Staff Member')
+                            ->options(function () use ($activeAssignedIds) {
+                                return User::whereIn('id', $activeAssignedIds)->pluck('name', 'id');
+                            })
+                            ->default($activeAssignedIds[0] ?? null)
+                            ->required();
+                    }
+
+                    $currentAssignment = TicketAssignment::where('ticket_id', $this->getRecord()->id)
+                        ->where('assigned_to_user_id', $user->id)
+                        ->where('is_active', true)
+                        ->first();
+
+                    $schema[] = Select::make('status')
+                        ->label('My Individual Status')
+                        ->options([
+                            'in_progress' => 'In Progress (Currently addressing this complaint)',
+                            'on_hold' => 'On Hold (Waiting for spare parts / user availability)',
+                            'completed' => 'Completed / Resolved (My task is finished)',
+                        ])
+                        ->default($currentAssignment?->status ?? 'in_progress')
+                        ->required();
+
+                    $schema[] = Textarea::make('remarks')
+                        ->label('Work Notes / Resolution Remarks')
+                        ->placeholder('Describe what you diagnosed, repaired, or actions taken...')
+                        ->default($currentAssignment?->remarks)
+                        ->required(fn ($get) => $get('status') === 'completed')
+                        ->rows(3);
+
+                    return $schema;
+                })
+                ->action(function (array $data) {
+                    /** @var Ticket $record */
+                    $record = $this->getRecord();
+                    $targetUserId = $data['technician_id'] ?? auth()->id();
+                    $targetUser = User::findOrFail($targetUserId);
+
+                    app(TicketWorkflowService::class)->updateTechnicianAssignmentStatus(
+                        $record,
+                        $targetUser,
+                        $data['status'],
+                        $data['remarks'] ?? null
+                    );
+
+                    $record->refresh();
+                    if ($record->isClosed()) {
+                        Notification::make()
+                            ->title('All Tasks Completed')
+                            ->body("All assigned staff have finished their tasks. Complaint {$record->tracking_id} is now closed.")
+                            ->success()
+                            ->send();
+                    } else {
+                        Notification::make()
+                            ->title('Task Status Updated')
+                            ->body("Status for {$targetUser->name} has been updated to ".ucfirst(str_replace('_', ' ', $data['status'])).'.')
+                            ->info()
+                            ->send();
+                    }
                 }),
 
             // Start Work (Assigned Technician / IT HOD)
@@ -65,7 +157,7 @@ class ViewTicket extends ViewRecord
                 ->icon('heroicon-o-play')
                 ->color('info')
                 ->visible(fn () => in_array($this->getRecord()->status, ['assigned', 'reopened'], true) &&
-                    (auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod() || auth()->id() === $this->getRecord()->assigned_technician_id))
+                    (auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod() || $this->getRecord()->isAssignedTo(auth()->user())))
                 ->form([
                     Textarea::make('work_notes')
                         ->label('Initial Investigation Notes (Optional)')
@@ -82,13 +174,13 @@ class ViewTicket extends ViewRecord
                         ->send();
                 }),
 
-            // Mark Resolved / Awaiting Confirmation
+            // Mark Resolved (Assigned Technician / IT HOD / Super Admin)
             Action::make('mark_completed')
                 ->label('Mark Resolved')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->visible(fn () => $this->getRecord()->status === 'in_progress' &&
-                    (auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod() || auth()->id() === $this->getRecord()->assigned_technician_id))
+                ->visible(fn () => in_array($this->getRecord()->status, ['in_progress', 'reopened', 'awaiting_confirmation'], true) &&
+                    (auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod() || $this->getRecord()->isAssignedTo(auth()->user())))
                 ->form([
                     Textarea::make('resolution_summary')
                         ->label('Resolution Summary & Actions Taken')
@@ -101,59 +193,25 @@ class ViewTicket extends ViewRecord
                     $record = $this->getRecord();
                     app(TicketWorkflowService::class)->markWorkCompleted($record, auth()->user(), $data['resolution_summary']);
                     Notification::make()
-                        ->title('Work Marked Completed')
-                        ->body("Ticket {$record->tracking_id} submitted for complainant confirmation. Email sent to ticket generator.")
+                        ->title('Complaint Resolved & Closed')
+                        ->body("Ticket {$record->tracking_id} has been marked resolved and closed.")
                         ->success()
                         ->send();
                 }),
 
-            // Confirm Resolution (Complainant)
-            Action::make('confirm_resolved')
-                ->label('Yes, Issue Resolved')
-                ->icon('heroicon-o-check-badge')
-                ->color('success')
-                ->visible(fn () => $this->getRecord()->isAwaitingConfirmation() &&
-                    (auth()->id() === $this->getRecord()->complainant_id || auth()->user()?->isSuperAdmin()))
-                ->form([
-                    Radio::make('rating')
-                        ->label('Service Satisfaction Rating')
-                        ->options([
-                            5 => '⭐⭐⭐⭐⭐ 5 Stars - Excellent Service',
-                            4 => '⭐⭐⭐⭐ 4 Stars - Very Good',
-                            3 => '⭐⭐⭐ 3 Stars - Satisfactory',
-                            2 => '⭐⭐ 2 Stars - Needs Improvement',
-                            1 => '⭐ 1 Star - Unsatisfactory',
-                        ])
-                        ->default(5)
-                        ->required(),
-                    Textarea::make('feedback_comments')
-                        ->label('Optional Comments & Feedback')
-                        ->rows(2),
-                ])
-                ->action(function (array $data) {
-                    /** @var Ticket $record */
-                    $record = $this->getRecord();
-                    app(TicketWorkflowService::class)->confirmResolved($record, auth()->user(), (int) $data['rating'], $data['feedback_comments'] ?? null);
-                    Notification::make()
-                        ->title('Resolution Confirmed')
-                        ->body("Complaint {$record->tracking_id} confirmed resolved and closed. Confirmation email sent.")
-                        ->success()
-                        ->send();
-                }),
-
-            // Reopen Complaint (Complainant)
+            // Reopen Complaint / Report Again (Complainant can click if closed and issue persists)
             Action::make('reopen')
-                ->label('No, Issue Persists')
+                ->label('No, Issue Still Persists')
                 ->icon('heroicon-o-arrow-path')
                 ->color('danger')
-                ->visible(fn () => $this->getRecord()->isAwaitingConfirmation() &&
+                ->visible(fn () => in_array($this->getRecord()->status, ['closed', 'awaiting_confirmation'], true) &&
                     (auth()->id() === $this->getRecord()->complainant_id || auth()->user()?->isSuperAdmin() || auth()->user()?->isItHod()))
                 ->form([
                     Textarea::make('reopen_reason')
                         ->label('Reason Issue Still Persists')
                         ->required()
                         ->rows(3)
-                        ->placeholder('Please explain why the issue is not resolved or what symptoms remain...'),
+                        ->placeholder('Please describe why the issue still persists or what remaining problem you are experiencing...'),
                 ])
                 ->action(function (array $data) {
                     /** @var Ticket $record */
@@ -161,7 +219,7 @@ class ViewTicket extends ViewRecord
                     app(TicketWorkflowService::class)->reopenTicket($record, auth()->user(), $data['reopen_reason']);
                     Notification::make()
                         ->title('Complaint Reopened')
-                        ->body("Complaint {$record->tracking_id} has been reopened and returned to active queue. Email notifications sent.")
+                        ->body("Complaint {$record->tracking_id} has been reopened. The assigned technician and HOD have been notified.")
                         ->danger()
                         ->send();
                 }),
@@ -265,6 +323,7 @@ class ViewTicket extends ViewRecord
                 ->action(function () {
                     /** @var Ticket $record */
                     $record = $this->getRecord();
+
                     return app(ReportExportService::class)->generateTicketPdf($record);
                 }),
         ];

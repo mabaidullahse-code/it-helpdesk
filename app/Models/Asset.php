@@ -13,25 +13,37 @@ class Asset extends Model
 
     protected $fillable = [
         'asset_tag',
+        'item',
+        'make',
         'asset_type',
         'name',
         'manufacturer',
         'model',
+        'processor',
+        'ram',
+        'rom',
+        'release_year',
         'serial_number',
         'department_id',
         'assigned_user_id',
+        'user_with_designation',
         'location',
         'ip_address',
         'mac_address',
         'status',
         'purchase_date',
         'warranty_expiry',
+        'repair_history',
+        'repair_date',
+        'remarks',
+        'description',
         'notes',
     ];
 
     protected $casts = [
         'purchase_date' => 'date',
         'warranty_expiry' => 'date',
+        'repair_date' => 'date',
     ];
 
     public function department(): BelongsTo

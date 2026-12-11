@@ -26,6 +26,22 @@ class Department extends Model
         'is_active' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (Department $department) {
+            if (empty($department->code)) {
+                $base = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $department->name) ?: 'DEPT', 0, 6));
+                $code = $base;
+                $counter = 1;
+                while (static::where('code', $code)->exists()) {
+                    $code = substr($base, 0, 4).$counter;
+                    $counter++;
+                }
+                $department->code = $code;
+            }
+        });
+    }
+
     public function hod(): BelongsTo
     {
         return $this->belongsTo(User::class, 'hod_user_id');

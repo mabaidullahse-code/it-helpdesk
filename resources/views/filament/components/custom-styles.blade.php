@@ -15,7 +15,9 @@
     .fi-icon svg,
     .fi-ta-cell svg,
     .fi-header-actions svg,
-    .fi-breadcrumbs svg {
+    .fi-breadcrumbs svg,
+    .fi-modal svg:not([style*="width"]),
+    .fi-modal-content svg:not([style*="width"]) {
         max-width: 1.25rem !important;
         max-height: 1.25rem !important;
         flex-shrink: 0 !important;
@@ -26,6 +28,14 @@
         max-height: 24px !important;
     }
 
+    .asset-import-modal svg {
+        max-width: 2rem !important;
+        max-height: 2rem !important;
+        display: inline-block !important;
+        vertical-align: middle !important;
+        flex-shrink: 0 !important;
+    }
+
     /* 2. Topbar & Brand Header */
     .fi-topbar {
         border-bottom: 1px solid #e2e8f0 !important;
@@ -33,10 +43,26 @@
         box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.03) !important;
     }
 
+    .dark .fi-topbar {
+        border-bottom: 1px solid #1e293b !important;
+        background-color: #0f172a !important;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.35) !important;
+    }
+
     /* 3. Sidebar Navigation */
     .fi-sidebar {
         border-right: 1px solid #e2e8f0 !important;
         background-color: #f8fafc !important;
+    }
+
+    .dark .fi-sidebar {
+        border-right: 1px solid #1e293b !important;
+        background-color: #0f172a !important;
+    }
+
+    .dark .fi-sidebar-header {
+        border-bottom-color: #1e293b !important;
+        background-color: #0f172a !important;
     }
 
     .fi-sidebar-item-active .fi-sidebar-item-btn {
@@ -46,8 +72,18 @@
         border-right: 3px solid #059669 !important;
     }
 
+    .dark .fi-sidebar-item-active .fi-sidebar-item-btn {
+        background-color: rgba(16, 185, 129, 0.14) !important;
+        color: #34d399 !important;
+        border-right: 3px solid #10b981 !important;
+    }
+
     .fi-sidebar-item-active .fi-sidebar-item-icon {
         color: #059669 !important;
+    }
+
+    .dark .fi-sidebar-item-active .fi-sidebar-item-icon {
+        color: #34d399 !important;
     }
 
     .fi-sidebar-group-label {
@@ -58,6 +94,10 @@
         color: #94a3b8 !important;
     }
 
+    .dark .fi-sidebar-group-label {
+        color: #64748b !important;
+    }
+
     /* 4. Page Header & Action Buttons */
     .fi-header-heading {
         font-weight: 800 !important;
@@ -65,8 +105,16 @@
         color: #0f172a !important;
     }
 
+    .dark .fi-header-heading {
+        color: #f8fafc !important;
+    }
+
     .fi-header-subheading {
         color: #64748b !important;
+    }
+
+    .dark .fi-header-subheading {
+        color: #94a3b8 !important;
     }
 
     /* Primary Buttons across all resources */
@@ -96,10 +144,21 @@
         overflow: hidden !important;
     }
 
+    .dark .fi-ta-ctn {
+        border-color: #1e293b !important;
+        box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.4) !important;
+        background-color: #0f172a !important;
+    }
+
     .fi-ta-header {
         border-bottom: 1px solid #e2e8f0 !important;
         background-color: #f8fafc !important;
         padding: 0.875rem 1.25rem !important;
+    }
+
+    .dark .fi-ta-header {
+        border-bottom-color: #1e293b !important;
+        background-color: #1e293b !important;
     }
 
     .fi-ta-header-cell {
@@ -113,8 +172,18 @@
         border-bottom: 1px solid #e2e8f0 !important;
     }
 
+    .dark .fi-ta-header-cell {
+        color: #cbd5e1 !important;
+        background-color: #1e293b !important;
+        border-bottom-color: #334155 !important;
+    }
+
     .fi-ta-record:hover {
         background-color: #f0fdf4 !important;
+    }
+
+    .dark .fi-ta-record:hover {
+        background-color: rgba(16, 185, 129, 0.08) !important;
     }
 
     /* 6. Form Sections & Panels */
@@ -126,9 +195,19 @@
         margin-bottom: 1.5rem !important;
     }
 
+    .dark .fi-section {
+        border-color: #1e293b !important;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+        background-color: #0f172a !important;
+    }
+
     .fi-section-header {
         padding: 1rem 1.25rem !important;
         border-bottom: 1px solid #f1f5f9 !important;
+    }
+
+    .dark .fi-section-header {
+        border-bottom-color: #1e293b !important;
     }
 
     .fi-section-header-heading {
@@ -137,9 +216,17 @@
         color: #0f172a !important;
     }
 
+    .dark .fi-section-header-heading {
+        color: #f8fafc !important;
+    }
+
     .fi-section-header-description {
         font-size: 0.8125rem !important;
         color: #64748b !important;
+    }
+
+    .dark .fi-section-header-description {
+        color: #94a3b8 !important;
     }
 
     .fi-section-content {
@@ -153,9 +240,18 @@
         transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
     }
 
+    .dark .fi-input-wrp {
+        border-color: #334155 !important;
+    }
+
     .fi-input-wrp:focus-within {
         border-color: #059669 !important;
         box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15) !important;
+    }
+
+    .dark .fi-input-wrp:focus-within {
+        border-color: #10b981 !important;
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2) !important;
     }
 
     /* 8. Badges across all tables and infolists (Anti-truncation) */
@@ -199,11 +295,23 @@
         box-shadow: 0 1px 2px rgba(5, 150, 105, 0.08) !important;
     }
 
+    .dark .fi-badge.fi-color-primary {
+        background-color: rgba(16, 185, 129, 0.15) !important;
+        color: #34d399 !important;
+        border-color: rgba(52, 211, 153, 0.3) !important;
+    }
+
     /* Gray Badges (Departments, etc.) */
     .fi-badge.fi-color-gray {
         background-color: #f1f5f9 !important;
         color: #334155 !important;
         border: 1px solid #e2e8f0 !important;
+    }
+
+    .dark .fi-badge.fi-color-gray {
+        background-color: #1e293b !important;
+        color: #cbd5e1 !important;
+        border-color: #334155 !important;
     }
 
     /* 9. KPI Stat Overview Widgets */
@@ -215,9 +323,20 @@
         transition: transform 0.2s ease, box-shadow 0.2s ease !important;
     }
 
+    .dark .fi-wi-stats-overview-stat {
+        border-color: #1e293b !important;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+        background-color: #0f172a !important;
+    }
+
     .fi-wi-stats-overview-stat:hover {
         transform: translateY(-2px);
         box-shadow: 0 8px 16px -4px rgba(15, 23, 42, 0.08) !important;
+    }
+
+    .dark .fi-wi-stats-overview-stat:hover {
+        box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.5) !important;
+        border-color: #334155 !important;
     }
 
     /* Force Full-Width Dashboard Widgets across all Grid Breakpoints */
@@ -251,11 +370,10 @@
     }
 
     .uhs-brand-logo-img {
-        width: 38px;
-        height: 38px;
+        width: 44px;
+        height: 44px;
         object-fit: contain;
         flex-shrink: 0;
-        image-rendering: -webkit-optimize-contrast;
     }
 
     .uhs-brand-text {
@@ -272,12 +390,20 @@
         letter-spacing: -0.3px;
     }
 
+    .dark .uhs-brand-title {
+        color: #f8fafc;
+    }
+
     .uhs-brand-sub {
         font-size: 10px;
         font-weight: 600;
         text-transform: uppercase;
         color: #059669;
         letter-spacing: 0.5px;
+    }
+
+    .dark .uhs-brand-sub {
+        color: #34d399;
     }
 
     html:has(body.fi-simple-page),
@@ -393,13 +519,12 @@
     }
 
     .fi-simple-page .uhs-brand-logo-img {
-        width: 54px !important;
-        height: 54px !important;
-        max-width: 54px !important;
-        max-height: 54px !important;
+        width: 84px !important;
+        height: 84px !important;
+        max-width: 84px !important;
+        max-height: 84px !important;
         object-fit: contain !important;
-        image-rendering: -webkit-optimize-contrast !important;
-        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.06)) !important;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.08)) !important;
     }
 
     .fi-simple-page .uhs-brand-text {
@@ -535,7 +660,8 @@
         -webkit-text-fill-color: #64748b !important;
     }
 
-    .fi-simple-page .fi-input-wrp {
+    .fi-simple-page .fi-input-wrp,
+    .dark .fi-simple-page .fi-input-wrp {
         background-color: #ffffff !important;
         border: 1px solid #cbd5e1 !important;
         border-radius: 0.375rem !important;
@@ -543,19 +669,52 @@
         transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
     }
 
-    .fi-simple-page .fi-input-wrp input {
+    .fi-simple-page .fi-input-wrp input,
+    .fi-simple-page .fi-input-wrp textarea,
+    .fi-simple-page .fi-input-wrp select,
+    .fi-simple-page input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]),
+    .fi-simple-page select,
+    .fi-simple-page textarea,
+    .dark .fi-simple-page .fi-input-wrp input,
+    .dark .fi-simple-page .fi-input-wrp textarea,
+    .dark .fi-simple-page .fi-input-wrp select,
+    .dark .fi-simple-page input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]),
+    .dark .fi-simple-page select,
+    .dark .fi-simple-page textarea {
         padding-top: 0.32rem !important;
         padding-bottom: 0.32rem !important;
         font-size: 0.8125rem !important;
         color: #0f172a !important;
-    }
-
-    .dark .fi-simple-page .fi-input-wrp {
+        -webkit-text-fill-color: #0f172a !important;
         background-color: #ffffff !important;
-        border-color: #cbd5e1 !important;
+        caret-color: #0f172a !important;
+        color-scheme: light !important;
     }
 
-    .fi-simple-page .fi-input-wrp:focus-within {
+    .fi-simple-page input::placeholder,
+    .dark .fi-simple-page input::placeholder,
+    .fi-simple-page textarea::placeholder,
+    .dark .fi-simple-page textarea::placeholder {
+        color: #94a3b8 !important;
+        -webkit-text-fill-color: #94a3b8 !important;
+        opacity: 1 !important;
+    }
+
+    .fi-simple-page input:-webkit-autofill,
+    .fi-simple-page input:-webkit-autofill:hover,
+    .fi-simple-page input:-webkit-autofill:focus,
+    .dark .fi-simple-page input:-webkit-autofill,
+    .dark .fi-simple-page input:-webkit-autofill:hover,
+    .dark .fi-simple-page input:-webkit-autofill:focus {
+        -webkit-text-fill-color: #0f172a !important;
+        -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+        box-shadow: 0 0 0 1000px #ffffff inset !important;
+        caret-color: #0f172a !important;
+        transition: background-color 5000s ease-in-out 0s;
+    }
+
+    .fi-simple-page .fi-input-wrp:focus-within,
+    .dark .fi-simple-page .fi-input-wrp:focus-within {
         border-color: #059669 !important;
         box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15) !important;
         background-color: #ffffff !important;
@@ -619,10 +778,10 @@
         }
 
         .fi-simple-page .uhs-brand-logo-img {
-            width: 52px !important;
-            height: 52px !important;
-            max-width: 52px !important;
-            max-height: 52px !important;
+            width: 76px !important;
+            height: 76px !important;
+            max-width: 76px !important;
+            max-height: 76px !important;
         }
 
         .fi-simple-page .uhs-brand-title {

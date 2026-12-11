@@ -2,13 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Tickets\Pages\CreateTicket;
 use App\Models\ComplaintCategory;
 use App\Models\Department;
-use App\Models\Ticket;
 use App\Models\User;
+use App\Notifications\TicketEventNotification;
 use App\Services\TicketWorkflowService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class TicketLifecycleWorkflowTest extends TestCase
@@ -16,11 +18,17 @@ class TicketLifecycleWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected Department $itDept;
+
     protected Department $hrDept;
+
     protected User $superAdmin;
+
     protected User $itHod;
+
     protected User $technician;
+
     protected User $hrEmployee;
+
     protected ComplaintCategory $category;
 
     protected function setUp(): void
@@ -216,7 +224,7 @@ class TicketLifecycleWorkflowTest extends TestCase
 
         Notification::assertSentTo(
             $this->hrEmployee,
-            \App\Notifications\TicketEventNotification::class,
+            TicketEventNotification::class,
             fn ($n) => $n->eventType === 'submitted'
         );
 
@@ -224,7 +232,7 @@ class TicketLifecycleWorkflowTest extends TestCase
         $workflowService->assignTechnician($ticket, $this->technician, $this->itHod, 'Check printer rollers');
         Notification::assertSentTo(
             $this->hrEmployee,
-            \App\Notifications\TicketEventNotification::class,
+            TicketEventNotification::class,
             fn ($n) => $n->eventType === 'assigned'
         );
 
@@ -232,7 +240,7 @@ class TicketLifecycleWorkflowTest extends TestCase
         $workflowService->startWork($ticket, $this->technician, 'Inspecting printer hardware');
         Notification::assertSentTo(
             $this->hrEmployee,
-            \App\Notifications\TicketEventNotification::class,
+            TicketEventNotification::class,
             fn ($n) => $n->eventType === 'work_started'
         );
 
@@ -240,7 +248,7 @@ class TicketLifecycleWorkflowTest extends TestCase
         $workflowService->addComment($ticket, $this->technician, 'Roller cleaned, running test print page.');
         Notification::assertSentTo(
             $this->hrEmployee,
-            \App\Notifications\TicketEventNotification::class,
+            TicketEventNotification::class,
             fn ($n) => $n->eventType === 'progress_update'
         );
 
@@ -248,7 +256,7 @@ class TicketLifecycleWorkflowTest extends TestCase
         $workflowService->markWorkCompleted($ticket, $this->technician, 'Paper cleared and rollers cleaned.');
         Notification::assertSentTo(
             $this->hrEmployee,
-            \App\Notifications\TicketEventNotification::class,
+            TicketEventNotification::class,
             fn ($n) => $n->eventType === 'work_completed'
         );
 
@@ -256,7 +264,7 @@ class TicketLifecycleWorkflowTest extends TestCase
         $workflowService->confirmResolved($ticket, $this->hrEmployee, 5, 'Printing properly now.');
         Notification::assertSentTo(
             $this->hrEmployee,
-            \App\Notifications\TicketEventNotification::class,
+            TicketEventNotification::class,
             fn ($n) => $n->eventType === 'confirmed_resolved'
         );
     }
@@ -265,7 +273,7 @@ class TicketLifecycleWorkflowTest extends TestCase
     {
         $this->actingAs($this->superAdmin);
 
-        \Livewire\Livewire::test(\App\Filament\Resources\Tickets\Pages\CreateTicket::class)
+        Livewire::test(CreateTicket::class)
             ->assertSuccessful()
             ->assertFormFieldExists('title')
             ->assertFormFieldExists('category_id')
@@ -275,4 +283,3 @@ class TicketLifecycleWorkflowTest extends TestCase
             ->assertFormFieldExists('location');
     }
 }
-

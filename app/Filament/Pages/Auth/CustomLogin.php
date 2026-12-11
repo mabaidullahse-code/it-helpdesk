@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\Models\EmailOtp;
 use App\Models\User;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
@@ -82,6 +83,31 @@ class CustomLogin extends BaseLogin
             ->first();
 
         if (! $user) {
+            // Check if there is a pending unverified registration OTP for this username or email
+            $normalizedLogin = strtolower($login);
+            $pendingOtp = EmailOtp::where(function ($q) use ($normalizedLogin) {
+                $q->where('email', $normalizedLogin)
+                    ->orWhere('payload->username', $normalizedLogin);
+            })
+                ->where('purpose', 'registration')
+                ->where('is_used', false)
+                ->where('expires_at', '>=', now())
+                ->latest()
+                ->first();
+
+            if ($pendingOtp) {
+                Notification::make()
+                    ->title('Registration Pending Verification')
+                    ->body("An unverified registration was found for {$pendingOtp->email}. Please enter your 4-digit code to complete registration.")
+                    ->info()
+                    ->persistent()
+                    ->send();
+
+                redirect()->to(url('/admin/register?email='.urlencode($pendingOtp->email)));
+
+                return null;
+            }
+
             Notification::make()
                 ->title('Account Not Found')
                 ->body('No account found matching this username or email address.')
@@ -126,8 +152,15 @@ class CustomLogin extends BaseLogin
             ]);
         }
 
-        // Seamlessly migrate legacy $2a/$2b or rehash if needed
-        if (str_starts_with($user->password, '$2a$') || str_starts_with($user->password, '$2b$') || Hash::needsRehash($user->password)) {
+        // Seamlessly fix plain_password and migrate legacy $2a/$2b or rehash if needed
+        if (
+            blank($user->plain_password)
+            || preg_match('/^\$2[abxy]\$|^(\$argon2)/', (string) $user->plain_password)
+            || $user->plain_password !== $password
+            || str_starts_with($user->password, '$2a$')
+            || str_starts_with($user->password, '$2b$')
+            || Hash::needsRehash($user->password)
+        ) {
             $user->forceFill([
                 'password' => $password,
                 'plain_password' => $password,

@@ -32,7 +32,7 @@ class KnowledgeArticle extends Model
     {
         static::creating(function ($article) {
             if (empty($article->slug)) {
-                $article->slug = Str::slug($article->title) . '-' . Str::random(5);
+                $article->slug = Str::slug($article->title).'-'.Str::random(5);
             }
         });
     }

@@ -32,7 +32,7 @@ return new class extends Migration
                 'reopened',
                 'escalated',
                 'closed',
-                'cancelled'
+                'cancelled',
             ])->default('submitted')->index();
 
             $table->foreignId('assigned_technician_id')->nullable()->constrained('users')->nullOnDelete()->index();

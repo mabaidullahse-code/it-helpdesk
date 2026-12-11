@@ -6,6 +6,7 @@ use App\Filament\Resources\SlaPolicies\Pages\CreateSlaPolicy;
 use App\Filament\Resources\SlaPolicies\Pages\EditSlaPolicy;
 use App\Filament\Resources\SlaPolicies\Pages\ListSlaPolicies;
 use App\Models\SlaPolicy;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -37,29 +38,33 @@ class SlaPolicyResource extends Resource
 
     public static function canViewAny(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItHod());
     }
 
     public static function canCreate(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function canEdit(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function canDelete(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 

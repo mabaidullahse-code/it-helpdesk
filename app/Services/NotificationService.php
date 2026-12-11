@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Department;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\TicketEventNotification;
@@ -16,15 +15,9 @@ class NotificationService
      */
     public function notifyItLeadership(Ticket $ticket, string $eventType, string $title, string $message): void
     {
-        $recipients = User::where('role', 'super_admin')
-            ->orWhere(function ($q) {
-                $q->where('role', 'department_hod')
-                  ->whereHas('department', function ($dq) {
-                      $dq->where('code', 'IT');
-                  });
-            })
-            ->where('is_active', true)
-            ->get();
+        $recipients = User::where('is_active', true)
+            ->get()
+            ->filter(fn (User $u) => $u->isSuperAdmin() || $u->isItHod());
 
         $this->sendNotification($recipients, $ticket, $eventType, $title, $message);
     }
@@ -40,12 +33,20 @@ class NotificationService
     }
 
     /**
-     * Notify assigned technician.
+     * Notify assigned technician(s).
      */
     public function notifyTechnician(Ticket $ticket, string $eventType, string $title, string $message): void
     {
-        if ($ticket->assignedTechnician && $ticket->assignedTechnician->is_active) {
-            $this->sendNotification(collect([$ticket->assignedTechnician]), $ticket, $eventType, $title, $message);
+        $technicians = $ticket->activeAssignments
+            ->map(fn ($a) => $a->technician)
+            ->filter(fn ($t) => $t && $t->is_active);
+
+        if ($technicians->isEmpty() && $ticket->assignedTechnician && $ticket->assignedTechnician->is_active) {
+            $technicians = collect([$ticket->assignedTechnician]);
+        }
+
+        if ($technicians->isNotEmpty()) {
+            $this->sendNotification($technicians->unique('id'), $ticket, $eventType, $title, $message);
         }
     }
 

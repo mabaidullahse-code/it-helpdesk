@@ -26,11 +26,11 @@ class SystemSetting extends Model
     public static function getValue(string $key, $default = null)
     {
         $setting = static::where('key', $key)->first();
-        if (!$setting) {
+        if (! $setting) {
             return $default;
         }
 
-        if ($setting->is_encrypted && !empty($setting->value)) {
+        if ($setting->is_encrypted && ! empty($setting->value)) {
             try {
                 return Crypt::decryptString($setting->value);
             } catch (Throwable) {
@@ -44,7 +44,7 @@ class SystemSetting extends Model
     public static function setValue(string $key, $value, bool $isEncrypted = false, string $group = 'general', ?string $description = null): self
     {
         $storedValue = $value;
-        if ($isEncrypted && !empty($value)) {
+        if ($isEncrypted && ! empty($value)) {
             $storedValue = Crypt::encryptString((string) $value);
         }
 

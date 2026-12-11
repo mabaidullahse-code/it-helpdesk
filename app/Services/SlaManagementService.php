@@ -42,7 +42,7 @@ class SlaManagementService
      */
     public function pauseSla(Ticket $ticket): void
     {
-        if (!$ticket->sla_paused_at) {
+        if (! $ticket->sla_paused_at) {
             $ticket->sla_paused_at = now();
         }
     }
@@ -57,11 +57,11 @@ class SlaManagementService
             $ticket->sla_total_paused_minutes += (int) $pausedMinutes;
 
             // Shift deadlines forward by the paused duration
-            if ($ticket->sla_response_deadline && !$ticket->sla_responded_at) {
+            if ($ticket->sla_response_deadline && ! $ticket->sla_responded_at) {
                 $ticket->sla_response_deadline = Carbon::parse($ticket->sla_response_deadline)->addMinutes($pausedMinutes);
             }
 
-            if ($ticket->sla_resolution_deadline && !$ticket->completed_at) {
+            if ($ticket->sla_resolution_deadline && ! $ticket->completed_at) {
                 $ticket->sla_resolution_deadline = Carbon::parse($ticket->sla_resolution_deadline)->addMinutes($pausedMinutes);
             }
 
@@ -74,7 +74,7 @@ class SlaManagementService
      */
     public function markResponseFulfilled(Ticket $ticket): void
     {
-        if (!$ticket->sla_responded_at) {
+        if (! $ticket->sla_responded_at) {
             $ticket->sla_responded_at = now();
             if ($ticket->sla_response_deadline && now()->gt($ticket->sla_response_deadline)) {
                 $ticket->is_sla_response_breached = true;

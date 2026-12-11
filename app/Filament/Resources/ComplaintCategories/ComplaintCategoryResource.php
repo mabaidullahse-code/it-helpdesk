@@ -6,6 +6,7 @@ use App\Filament\Resources\ComplaintCategories\Pages\CreateComplaintCategory;
 use App\Filament\Resources\ComplaintCategories\Pages\EditComplaintCategory;
 use App\Filament\Resources\ComplaintCategories\Pages\ListComplaintCategories;
 use App\Models\ComplaintCategory;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -37,29 +38,33 @@ class ComplaintCategoryResource extends Resource
 
     public static function canViewAny(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItHod());
     }
 
     public static function canCreate(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function canEdit(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function canDelete(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
@@ -68,6 +73,7 @@ class ComplaintCategoryResource extends Resource
         return $schema
             ->components([
                 Section::make('Complaint Category Configuration')
+                    ->columnSpanFull()
                     ->schema([
                         Grid::make(2)->schema([
                             TextInput::make('name')
@@ -147,6 +153,13 @@ class ComplaintCategoryResource extends Resource
                         ->visible(fn (): bool => static::canDeleteAny()),
                 ]),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            RelationManagers\SubcategoriesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

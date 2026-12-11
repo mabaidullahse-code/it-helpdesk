@@ -7,11 +7,11 @@ use App\Filament\Resources\KnowledgeArticles\Pages\EditKnowledgeArticle;
 use App\Filament\Resources\KnowledgeArticles\Pages\ListKnowledgeArticles;
 use App\Models\ComplaintCategory;
 use App\Models\KnowledgeArticle;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -45,28 +45,31 @@ class KnowledgeArticleResource extends Resource
 
     public static function canCreate(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItStaff());
     }
 
     public static function canEdit(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItStaff());
     }
 
     public static function canDelete(Model $record): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isItHod());
     }
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
 
         if ($user && ($user->isSuperAdmin() || $user->isItStaff())) {

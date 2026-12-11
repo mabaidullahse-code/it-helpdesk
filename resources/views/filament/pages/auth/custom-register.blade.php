@@ -34,24 +34,14 @@
                 @error('name') <span style="color: #dc2626; font-size: 0.6875rem; margin-top: 1px; display: block;">{{ $message }}</span> @enderror
             </div>
 
-            {{-- Username & Staff ID (2 columns) --}}
-            <div class="uhs-register-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #334155; margin-bottom: 2px;">
-                        Username <span style="color: #ef4444;">*</span>
-                    </label>
-                    <input type="text" wire:model.defer="username" placeholder="e.g. musman" required
-                        style="width: 100%; padding: 6px 10px; font-size: 0.8125rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; outline: none;" />
-                    @error('username') <span style="color: #dc2626; font-size: 0.6875rem; margin-top: 1px; display: block;">{{ $message }}</span> @enderror
-                </div>
-                <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #334155; margin-bottom: 2px;">
-                        Staff / Employee ID
-                    </label>
-                    <input type="text" wire:model.defer="employee_id" placeholder="e.g. EMP-1042"
-                        style="width: 100%; padding: 6px 10px; font-size: 0.8125rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; outline: none;" />
-                    @error('employee_id') <span style="color: #dc2626; font-size: 0.6875rem; margin-top: 1px; display: block;">{{ $message }}</span> @enderror
-                </div>
+            {{-- Username --}}
+            <div>
+                <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #334155; margin-bottom: 2px;">
+                    Username <span style="color: #ef4444;">*</span>
+                </label>
+                <input type="text" wire:model.defer="username" placeholder="e.g. musman" required
+                    style="width: 100%; padding: 6px 10px; font-size: 0.8125rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; outline: none;" />
+                @error('username') <span style="color: #dc2626; font-size: 0.6875rem; margin-top: 1px; display: block;">{{ $message }}</span> @enderror
             </div>
 
             {{-- Email Address --}}

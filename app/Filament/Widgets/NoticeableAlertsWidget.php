@@ -2,7 +2,6 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\Department;
 use App\Models\Ticket;
 use App\Models\User;
 use Filament\Widgets\Widget;
@@ -39,8 +38,8 @@ class NoticeableAlertsWidget extends Widget
         // Calculate SLA compliance rate
         $closedTickets = (clone $ticketQuery)->where('status', 'closed')->count();
         $breachedClosed = (clone $ticketQuery)->where('status', 'closed')->where('is_sla_resolution_breached', true)->count();
-        $slaRate = $closedTickets > 0 
-            ? round((($closedTickets - $breachedClosed) / $closedTickets) * 100, 1) 
+        $slaRate = $closedTickets > 0
+            ? round((($closedTickets - $breachedClosed) / $closedTickets) * 100, 1)
             : 100;
 
         // Technicians on duty
@@ -57,4 +56,3 @@ class NoticeableAlertsWidget extends Widget
         ];
     }
 }
-

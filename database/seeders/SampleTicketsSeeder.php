@@ -56,7 +56,7 @@ class SampleTicketsSeeder extends Seeder
             $isOverdue = in_array($issue['priority'], ['critical', 'high']) && in_array($issue['status'], ['submitted', 'in_progress', 'reopened']);
 
             $ticket = Ticket::create([
-                'tracking_id' => 'ITHN-' . strtoupper(Str::random(6)),
+                'tracking_id' => 'ITHN-'.strtoupper(Str::random(6)),
                 'complainant_id' => $complainant->id,
                 'department_id' => $dept->id,
                 'category_id' => $cat->id,
@@ -87,4 +87,3 @@ class SampleTicketsSeeder extends Seeder
         }
     }
 }
-

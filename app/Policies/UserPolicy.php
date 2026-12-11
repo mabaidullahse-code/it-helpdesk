@@ -13,12 +13,12 @@ class UserPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->isDepartmentHod();
+        return $user->isSuperAdmin() || $user->isDepartmentHod() || $user->can('view_any_user');
     }
 
     public function view(User $user, User $model): bool
     {
-        if ($user->isSuperAdmin()) {
+        if ($user->isSuperAdmin() || $user->can('view_user')) {
             return true;
         }
 
@@ -27,8 +27,8 @@ class UserPolicy
                 return true;
             }
 
-            return $model->department_id === $user->department_id 
-                && $model->role !== 'super_admin';
+            return $model->department_id === $user->department_id
+                && ! in_array($model->role, ['super_admin', 'Super Administrator'], true);
         }
 
         return $user->id === $model->id;
@@ -36,12 +36,12 @@ class UserPolicy
 
     public function create(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->isDepartmentHod();
+        return $user->isSuperAdmin() || $user->isDepartmentHod() || $user->can('create_user');
     }
 
     public function update(User $user, User $model): bool
     {
-        if ($user->isSuperAdmin()) {
+        if ($user->isSuperAdmin() || $user->can('edit_user')) {
             return true;
         }
 
@@ -50,8 +50,8 @@ class UserPolicy
                 return true;
             }
 
-            return $model->department_id === $user->department_id 
-                && $model->role !== 'super_admin';
+            return $model->department_id === $user->department_id
+                && ! in_array($model->role, ['super_admin', 'Super Administrator'], true);
         }
 
         return $user->id === $model->id;
@@ -59,6 +59,6 @@ class UserPolicy
 
     public function delete(User $user, User $model): bool
     {
-        return $user->isSuperAdmin();
+        return $user->isSuperAdmin() || $user->can('delete_user');
     }
 }

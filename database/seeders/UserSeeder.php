@@ -4,7 +4,9 @@ namespace Database\Seeders;
 
 use App\Models\Department;
 use App\Models\User;
+use App\Services\PermissionRegistry;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Role;
 
 class UserSeeder extends Seeder
 {
@@ -414,6 +416,15 @@ class UserSeeder extends Seeder
                 ])
             );
 
+            // Sync role to Spatie permission model
+            $canonicalRole = PermissionRegistry::normalizeRoleName($data['role']);
+            $spatieRole = Role::where('name', $canonicalRole)
+                ->orWhere('name', $data['role'])
+                ->first();
+            if ($spatieRole) {
+                $user->syncRoles([$spatieRole]);
+            }
+
             // Assign HOD to department if marked
             if ($hodOf && isset($departments[$hodOf])) {
                 $departments[$hodOf]->update(['hod_user_id' => $user->id]);
@@ -421,4 +432,3 @@ class UserSeeder extends Seeder
         }
     }
 }
-

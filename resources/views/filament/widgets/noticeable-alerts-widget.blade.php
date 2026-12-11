@@ -244,6 +244,122 @@
         background: #be123c;
         transform: translateY(-1px);
     }
+
+    .uhs-notice-healthy .uhs-notice-title {
+        color: #065f46;
+    }
+
+    .uhs-notice-healthy .uhs-notice-desc {
+        color: #047857;
+    }
+
+    /* Dark Mode Overrides */
+    .dark .uhs-metric-card {
+        background: #0f172a;
+        border-color: #1e293b;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .dark .uhs-metric-card:hover {
+        border-color: #334155;
+        box-shadow: 0 6px 16px -2px rgba(0, 0, 0, 0.5);
+    }
+
+    .dark .uhs-metric-title {
+        color: #94a3b8;
+    }
+
+    .dark .uhs-metric-number {
+        color: #f8fafc;
+    }
+
+    .dark .uhs-metric-subtext {
+        color: #64748b;
+    }
+
+    .dark .uhs-badge-success {
+        background: rgba(16, 185, 129, 0.15);
+        color: #34d399;
+        border-color: rgba(52, 211, 153, 0.3);
+    }
+
+    .dark .uhs-badge-warning {
+        background: rgba(245, 158, 11, 0.15);
+        color: #fbbf24;
+        border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .dark .uhs-badge-info {
+        background: rgba(14, 165, 233, 0.15);
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, 0.3);
+    }
+
+    .dark .uhs-badge-neutral {
+        background: #1e293b;
+        color: #cbd5e1;
+        border-color: #334155;
+    }
+
+    .dark .uhs-icon-emerald {
+        background: rgba(16, 185, 129, 0.15);
+        color: #34d399;
+        border-color: rgba(52, 211, 153, 0.25);
+    }
+
+    .dark .uhs-icon-amber {
+        background: rgba(245, 158, 11, 0.15);
+        color: #fbbf24;
+        border-color: rgba(251, 191, 36, 0.25);
+    }
+
+    .dark .uhs-icon-sky {
+        background: rgba(14, 165, 233, 0.15);
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, 0.25);
+    }
+
+    .dark .uhs-icon-teal {
+        background: rgba(20, 184, 166, 0.15);
+        color: #2dd4bf;
+        border-color: rgba(45, 212, 191, 0.25);
+    }
+
+    .dark .uhs-notice-critical {
+        background: linear-gradient(90deg, rgba(136, 19, 55, 0.25) 0%, rgba(120, 53, 15, 0.2) 50%, rgba(127, 29, 29, 0.25) 100%);
+        border-color: rgba(225, 29, 72, 0.35);
+    }
+
+    .dark .uhs-notice-healthy {
+        background: rgba(6, 78, 59, 0.25);
+        border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .dark .uhs-notice-icon-rose {
+        background: rgba(225, 29, 72, 0.2);
+        color: #fb7185;
+    }
+
+    .dark .uhs-notice-icon-emerald {
+        background: rgba(16, 185, 129, 0.2);
+        color: #34d399;
+    }
+
+    .dark .uhs-notice-title {
+        color: #f8fafc;
+    }
+
+    .dark .uhs-notice-desc {
+        color: #cbd5e1;
+    }
+
+    .dark .uhs-notice-healthy .uhs-notice-title {
+        color: #6ee7b7;
+    }
+
+    .dark .uhs-notice-healthy .uhs-notice-desc {
+        color: #a7f3d0;
+    }
 </style>
 
 <div class="uhs-alerts-container">
@@ -318,7 +434,7 @@
             <div class="uhs-metric-content">
                 <span class="uhs-metric-title">Emergency IT Hotline</span>
                 <div class="uhs-metric-value-row">
-                    <span class="uhs-metric-number" style="color: #059669; font-size: 1.1rem;">Ext. 112 / 104</span>
+                    <span class="uhs-metric-number" style="color: #059669; font-size: 1.1rem;">Ext. 328 / 329</span>
                 </div>
                 <span class="uhs-metric-subtext">Directorate of IT Helpdesk</span>
             </div>
@@ -372,10 +488,10 @@
                     </svg>
                 </div>
                 <div>
-                    <div class="uhs-notice-title" style="color: #065f46;">
+                    <div class="uhs-notice-title">
                         All Institutional SLA Targets Are Healthy
                     </div>
-                    <div class="uhs-notice-desc" style="color: #047857;">
+                    <div class="uhs-notice-desc">
                         There are no overdue or unresolved critical complaints at this moment. The IT fleet is on schedule.
                     </div>
                 </div>

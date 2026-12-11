@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\SystemSetting;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Mail;
-use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Throwable;
 
 class EmailSettingsService
@@ -49,7 +48,7 @@ class EmailSettingsService
         }
 
         // Only update password if a new non-empty password is provided
-        if (!empty($data['password'])) {
+        if (! empty($data['password'])) {
             SystemSetting::setValue('smtp_password', $data['password'], true, 'email', 'Encrypted SMTP Password');
         }
 
@@ -76,8 +75,9 @@ class EmailSettingsService
     {
         $settings = $this->getSettings();
 
-        if (!$settings['is_enabled']) {
+        if (! $settings['is_enabled']) {
             Config::set('mail.default', 'log');
+
             return;
         }
 
@@ -109,7 +109,7 @@ class EmailSettingsService
         } catch (Throwable $e) {
             return [
                 'success' => false,
-                'message' => 'Failed to send test email: ' . $e->getMessage(),
+                'message' => 'Failed to send test email: '.$e->getMessage(),
             ];
         }
     }

@@ -6,11 +6,11 @@ use App\Filament\Resources\Departments\Pages\CreateDepartment;
 use App\Filament\Resources\Departments\Pages\EditDepartment;
 use App\Filament\Resources\Departments\Pages\ListDepartments;
 use App\Models\Department;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -37,68 +37,68 @@ class DepartmentResource extends Resource
 
     public static function canViewAny(): bool
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isDepartmentHod());
     }
 
     public static function canCreate(): bool
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function canEdit(Model $record): bool
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function canDelete(Model $record): bool
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = auth()->user();
+
         return $user && $user->isSuperAdmin();
     }
 
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
                 Section::make('Department Profile')
+                    ->columnSpanFull()
                     ->schema([
                         Grid::make(2)->schema([
                             TextInput::make('name')
                                 ->label('Department Name')
                                 ->required()
-                                ->maxLength(255),
-                            TextInput::make('code')
-                                ->label('Department Code (Unique)')
-                                ->required()
-                                ->unique(ignoreRecord: true)
-                                ->maxLength(30)
-                                ->extraInputAttributes(['style' => 'text-transform: uppercase']),
-                            Select::make('hod_user_id')
-                                ->label('Head of Department (HOD)')
-                                ->relationship('hod', 'name')
-                                ->searchable()
-                                ->preload()
-                                ->nullable(),
+                                ->maxLength(255)
+                                ->columnSpanFull(),
                             TextInput::make('location')
                                 ->label('Building / Office Location')
+                                ->placeholder('e.g. Ground Floor, Admin Block')
                                 ->maxLength(255),
                             TextInput::make('phone')
                                 ->label('Contact Phone / Extension')
+                                ->placeholder('e.g. 042-99231304 / Ext. 102')
                                 ->tel(),
                             TextInput::make('email')
                                 ->label('Department Email')
-                                ->email(),
+                                ->placeholder('e.g. department@uhs.edu.pk')
+                                ->email()
+                                ->columnSpanFull(),
                         ]),
                         Textarea::make('description')
                             ->label('Description & Responsibilities')
-                            ->rows(3),
+                            ->placeholder('Brief overview of the department functions and operational responsibilities...')
+                            ->rows(4),
                         Toggle::make('is_active')
                             ->label('Department Active')
                             ->default(true),

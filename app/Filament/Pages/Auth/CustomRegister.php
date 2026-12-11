@@ -3,7 +3,7 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Filament\Pages\RegistrationSettings;
-use App\Models\Department;
+use App\Models\EmailOtp;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\OtpService;
@@ -12,6 +12,7 @@ use Filament\Pages\SimplePage;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 class CustomRegister extends SimplePage
 {
@@ -21,13 +22,19 @@ class CustomRegister extends SimplePage
 
     // Form inputs
     public string $name = '';
+
     public string $username = '';
+
     public string $email = '';
+
     public ?int $department_id = null;
+
     public string $designation = '';
-    public string $employee_id = '';
+
     public string $phone = '';
+
     public string $password = '';
+
     public string $password_confirmation = '';
 
     // Step 2 OTP input
@@ -39,12 +46,40 @@ class CustomRegister extends SimplePage
             redirect()->intended(filament()->getUrl());
         }
 
-        if (!RegistrationSettings::isRegistrationEnabled()) {
+        if (! RegistrationSettings::isRegistrationEnabled()) {
             Notification::make()
                 ->title('Registration Closed')
                 ->body('Staff self-registration is currently disabled. Please contact the Directorate of IT.')
                 ->warning()
                 ->send();
+        }
+
+        $pendingEmail = request()->query('email');
+        if ($pendingEmail) {
+            $normalizedEmail = strtolower(trim($pendingEmail));
+            $activeOtp = EmailOtp::where('email', $normalizedEmail)
+                ->where('purpose', 'registration')
+                ->where('is_used', false)
+                ->where('expires_at', '>=', now())
+                ->latest()
+                ->first();
+
+            if ($activeOtp && ! empty($activeOtp->payload)) {
+                $payload = $activeOtp->payload;
+                $this->email = $normalizedEmail;
+                $this->name = $payload['name'] ?? '';
+                $this->username = $payload['username'] ?? '';
+                $this->department_id = $payload['department_id'] ?? null;
+                $this->designation = $payload['designation'] ?? '';
+                $this->phone = $payload['phone'] ?? '';
+                $this->step = 2;
+
+                Notification::make()
+                    ->title('Pending Verification Found')
+                    ->body("Please enter the 4-digit code sent to {$this->email} to complete your registration.")
+                    ->info()
+                    ->send();
+            }
         }
     }
 
@@ -64,12 +99,13 @@ class CustomRegister extends SimplePage
 
     public function sendRegistrationOtp(): void
     {
-        if (!RegistrationSettings::isRegistrationEnabled()) {
+        if (! RegistrationSettings::isRegistrationEnabled()) {
             Notification::make()
                 ->title('Registration Disabled')
                 ->body('Staff registration is currently closed. Please contact IT Administration.')
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -83,19 +119,17 @@ class CustomRegister extends SimplePage
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'department_id' => ['required', 'integer', 'exists:departments,id'],
             'designation' => ['required', 'string', 'max:255'],
-            'employee_id' => ['nullable', 'string', 'max:50', 'unique:users,employee_id'],
             'phone' => ['nullable', 'string', 'max:50'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], [
             'username.unique' => 'This username is already taken. Please choose another.',
             'email.unique' => 'An account with this email address already exists. Please log in or use forgot password.',
-            'employee_id.unique' => 'An account with this Staff / Employee ID already exists.',
             'department_id.required' => 'Please select your department.',
             'password.confirmed' => 'The password confirmation does not match.',
         ]);
 
         // 2. Validate email domain against allowed domains (default uhs.edu.pk)
-        if (!RegistrationSettings::isEmailDomainAllowed($this->email)) {
+        if (! RegistrationSettings::isEmailDomainAllowed($this->email)) {
             $allowedList = implode(', ', RegistrationSettings::getAllowedDomains());
             throw ValidationException::withMessages([
                 'email' => "Registration is restricted to authorized institutional email domains ({$allowedList}). If you need access, please contact the IT Directorate.",
@@ -109,7 +143,7 @@ class CustomRegister extends SimplePage
             'email' => $this->email,
             'department_id' => $this->department_id,
             'designation' => $this->designation,
-            'employee_id' => filled($this->employee_id) ? $this->employee_id : null,
+            'employee_id' => null,
             'phone' => filled($this->phone) ? $this->phone : null,
             'password_hash' => Hash::make($this->password),
             'plain_password' => $this->password,
@@ -139,7 +173,7 @@ class CustomRegister extends SimplePage
 
         $otpRecord = app(OtpService::class)->verify($this->email, 'registration', $this->otp);
 
-        if (!$otpRecord) {
+        if (! $otpRecord) {
             throw ValidationException::withMessages([
                 'otp' => 'Invalid or expired verification code (valid for 30 minutes). Please verify the code or click Resend.',
             ]);
@@ -147,13 +181,14 @@ class CustomRegister extends SimplePage
 
         $payload = $otpRecord->payload;
 
-        if (!$payload || empty($payload['username']) || empty($payload['email'])) {
+        if (! $payload || empty($payload['username']) || empty($payload['email'])) {
             Notification::make()
                 ->title('Registration Error')
                 ->body('Registration session expired. Please fill out the registration form again.')
                 ->danger()
                 ->send();
             $this->step = 1;
+
             return;
         }
 
@@ -168,10 +203,15 @@ class CustomRegister extends SimplePage
             'phone' => $payload['phone'] ?? null,
             'password' => $payload['password_hash'],
             'plain_password' => $payload['plain_password'],
-            'role' => 'employee',
+            'role' => 'Department Employee / Complainant',
             'is_active' => true,
             'email_verified_at' => now(),
         ]);
+
+        $defaultRole = Role::where('name', 'Department Employee / Complainant')->first();
+        if ($defaultRole) {
+            $user->syncRoles([$defaultRole]);
+        }
 
         app(AuditLogService::class)->log(
             action: 'staff_self_registered',
@@ -195,6 +235,7 @@ class CustomRegister extends SimplePage
     {
         if (empty($this->email)) {
             $this->step = 1;
+
             return;
         }
 
@@ -204,7 +245,7 @@ class CustomRegister extends SimplePage
             'email' => $this->email,
             'department_id' => $this->department_id,
             'designation' => $this->designation,
-            'employee_id' => filled($this->employee_id) ? $this->employee_id : null,
+            'employee_id' => null,
             'phone' => filled($this->phone) ? $this->phone : null,
             'password_hash' => Hash::make($this->password),
             'plain_password' => $this->password,
@@ -225,4 +266,3 @@ class CustomRegister extends SimplePage
         $this->otp = '';
     }
 }
-
